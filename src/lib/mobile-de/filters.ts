@@ -5,7 +5,7 @@ export const SORT_OPTIONS = [
 ] as const;
 export const FILTER_FIELDS = [["make","Марка"],["model","Модель"],["fuel_type","Топливо"],["transmission","Коробка передач"],["drive","Привод"],["body_type","Кузов"]] as const;
 export const RANGE_FIELDS = [
-  ["price_min","Цена от, €",0,1_000_000_000],["price_max","Цена до, €",0,1_000_000_000],
+  ["price_min","Цена от",0,1_000_000_000],["price_max","Цена до",0,1_000_000_000],
   ["registration_year_min","Первая регистрация от",1886,2100],["registration_year_max","Первая регистрация до",1886,2100],
   ["mileage_min","Пробег от, км",0,10_000_000],["mileage_max","Пробег до, км",0,10_000_000],
   ["power_min","Мощность от, л. с.",0,5000],["power_max","Мощность до, л. с.",0,5000],

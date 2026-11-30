@@ -1,5 +1,7 @@
 import { getMobileDeCount, MobileDeApiError } from "@/lib/mobile-de/api";
 import { parseMobileDeFilters } from "@/lib/mobile-de/filters";
+import { readCalculationPreference } from "@/lib/pricing/country-preference";
+import { convertPriceBoundToBase, europePriceFilterFactor } from "@/lib/pricing/catalog-price-filter";
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -13,7 +15,19 @@ export async function GET(request: Request) {
     return Response.json({ error: "Некорректные параметры фильтра" }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }
   try {
-    const count = await getMobileDeCount(parsed.filters);
+    const preference = await readCalculationPreference(Object.fromEntries(params.entries()));
+    const factor = parsed.filters.price_min === undefined && parsed.filters.price_max === undefined
+      ? 1
+      : await europePriceFilterFactor(preference.destination, preference.currency);
+    if (factor === null && (parsed.filters.price_min !== undefined || parsed.filters.price_max !== undefined)) {
+      return Response.json({ error: "Курс для фильтра цены временно недоступен" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+    const filters = {
+      ...parsed.filters,
+      ...(parsed.filters.price_min ? { price_min: String(convertPriceBoundToBase(Number(parsed.filters.price_min), factor)) } : {}),
+      ...(parsed.filters.price_max ? { price_max: String(convertPriceBoundToBase(Number(parsed.filters.price_max), factor)) } : {}),
+    };
+    const count = await getMobileDeCount(filters);
     return Response.json({ count }, { headers: { "Cache-Control": "private, max-age=0, must-revalidate" } });
   } catch (error) {
     const status = error instanceof MobileDeApiError && error.status === 429 ? 429 : 503;

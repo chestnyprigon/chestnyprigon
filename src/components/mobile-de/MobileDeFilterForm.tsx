@@ -9,13 +9,14 @@ import { mobileDeMakeKey, normalizeMobileDeMakes } from "@/lib/mobile-de/makes";
 import { canonicalMobileDeFilterValue, normalizeMobileDeFilterOptions } from "@/lib/mobile-de/filter-values";
 import type { MobileDeFacets } from "@/lib/mobile-de/types";
 import styles from "./MobileDeCatalog.module.css";
+import { PriceFilterInput } from "@/components/catalog/PriceFilterInput";
 
 const dictionaryKeys = { make: "makes", model: "models", fuel_type: "fuel_types", transmission: "transmissions", drive: "drives", body_type: "body_types" } as const;
 const filterGroups = [
   ["make", "Марка"], ["model", "Модель"], ["fuel_type", "Топливо"], ["transmission", "Коробка передач"], ["drive", "Привод"], ["body_type", "Кузов"],
 ] as const;
 const rangeGroups = [
-  [["price_min", "Цена от, €"], ["price_max", "Цена до, €"]],
+  [["price_min", "Цена от"], ["price_max", "Цена до"]],
   [["mileage_min", "Пробег от, км"], ["mileage_max", "Пробег до, км"]],
   [["power_min", "Мощность от, л. с."], ["power_max", "Мощность до, л. с."]],
 ] as const;
@@ -59,7 +60,7 @@ function useDictionary(make?: string, enabled = true) {
   };
 }
 
-export function MobileDeFilterForm({ params, initialErrors }: { params: FilterSearch; initialErrors: FilterErrors }) {
+export function MobileDeFilterForm({ params, initialErrors, currency = "EUR", destination = "by", priceConversionUnavailable = false }: { params: FilterSearch; initialErrors: FilterErrors; currency?: "USD" | "BYN" | "RUB" | "EUR"; destination?: "by" | "ru"; priceConversionUnavailable?: boolean }) {
   const router = useRouter();
   const [values, setValues] = useState<FilterValues>(() => Object.fromEntries(Object.entries(params).filter(([, value]) => typeof value === "string")));
   const [errors, setErrors] = useState(initialErrors);
@@ -88,6 +89,8 @@ export function MobileDeFilterForm({ params, initialErrors }: { params: FilterSe
     const parsed = parseMobileDeFilters({ ...values, cursor: undefined });
     if (!parsed.valid) return () => controller.abort();
     const query = mobileDeFilterParams(parsed.filters);
+    query.set("destination", destination);
+    query.set("currency", currency);
     const timer = setTimeout(() => {
       fetch(`/api/catalog/europe/count${query.size ? `?${query.toString()}` : ""}`, { signal: controller.signal })
         .then(async (response) => {
@@ -101,7 +104,7 @@ export function MobileDeFilterForm({ params, initialErrors }: { params: FilterSe
         .finally(() => { if (!controller.signal.aborted) setCountPending(false); });
     }, 350);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [values]);
+  }, [values, currency, destination]);
 
   function update(key: keyof FilterValues, value: string) {
     const nextValues = { ...values, [key]: value, ...(key === "make" ? { model: "" } : {}) };
@@ -118,6 +121,8 @@ export function MobileDeFilterForm({ params, initialErrors }: { params: FilterSe
     if (!parsed.valid) return;
     if (normalizedValues !== values) setValues(normalizedValues);
     const query = mobileDeFilterParams(parsed.filters);
+    query.set("destination", destination);
+    query.set("currency", currency);
     startTransition(() => router.push(`/catalog/europe${query.size ? `?${query.toString()}` : ""}`, { scroll: false }));
   }
 
@@ -134,9 +139,10 @@ export function MobileDeFilterForm({ params, initialErrors }: { params: FilterSe
   return <form className={styles.filters} onSubmit={(event) => { event.preventDefault(); apply(); }}>
     <div className={styles.filterHeading}>
       <span><SlidersHorizontal size={17} /> Фильтры</span>
-      <button type="button" onClick={() => { setValues({}); setErrors({}); setMatchingCount(null); setCountPending(true); startTransition(() => router.push("/catalog/europe", { scroll: false })); }}>Сбросить</button>
+      <button type="button" onClick={() => { setValues({}); setErrors({}); setMatchingCount(null); setCountPending(true); startTransition(() => router.push(`/catalog/europe?destination=${destination}&currency=${currency}`, { scroll: false })); }}>Сбросить</button>
     </div>
     <p className={styles.filterFootnote}>В каталоге: {typeof facets.ranges?.count === "number" ? new Intl.NumberFormat("ru-RU").format(facets.ranges.count) : "—"} автомобилей</p>
+    {priceConversionUnavailable && <p className={styles.filterFootnote} role="alert">Курс для ценового фильтра временно недоступен. Поиск выполнен без ограничения по цене.</p>}
 
     <div className={styles.dictionaryGrid}>
       {filterGroups.map(([key, label]) => {
@@ -173,8 +179,10 @@ export function MobileDeFilterForm({ params, initialErrors }: { params: FilterSe
     </div>
     <div className={styles.rangeGroups}>
       {rangeGroups.map((group) => <div className={styles.rangePair} key={group[0][0]}>{group.map(([key, label]) => <label className={styles.field} key={key}>
-        <span>{label}</span>
-        <input name={key} type="number" min="0" step={key.startsWith("price_") ? "0.01" : "1"} inputMode="numeric" value={values[key] || ""} onChange={(event) => update(key, event.target.value)} aria-invalid={Boolean(errors[key])} placeholder="Любой" />
+        <span>{key.startsWith("price_") ? `${label}, ${currency}` : label}</span>
+        {key.startsWith("price_")
+          ? <PriceFilterInput name={key} value={values[key] || ""} onChange={(value) => update(key, value)} aria-invalid={Boolean(errors[key])} placeholder="Любая" />
+          : <input name={key} type="number" min="0" step="1" inputMode="numeric" value={values[key] || ""} onChange={(event) => update(key, event.target.value)} aria-invalid={Boolean(errors[key])} placeholder="Любой" />}
         {errors[key] && <small role="alert">{errors[key]}</small>}
       </label>)}</div>)}
     </div>

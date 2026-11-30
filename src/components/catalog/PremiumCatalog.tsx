@@ -28,7 +28,7 @@ import {
   YEAR_OPTIONS,
 } from "@/lib/catalog/filter-options";
 import { useCatalogFilterCount } from "@/hooks/use-catalog-filter-count";
-import { CATALOG_MAX_MILEAGE_KM, CATALOG_MAX_PRICE_USD, catalogYearFrom, catalogYearTo } from "@/lib/catalog/catalog-rules";
+import { CATALOG_MAX_MILEAGE_KM, catalogYearFrom, catalogYearTo } from "@/lib/catalog/catalog-rules";
 import { formatBelarusCurrencyPair, formatKrwAsUsd } from "@/lib/pricing/display";
 import { trackMetrikaGoal } from "@/lib/analytics/metrika";
 import { formatCatalogPower } from "@/lib/catalog/display-power";
@@ -36,6 +36,7 @@ import { vehicleDisplayName } from "@/lib/mobile-de/models";
 import { InfoTooltip } from "@/components/mobile-de/InfoTooltip";
 import { formatRussiaTotal } from "@/lib/pricing/russia-pricing";
 import { russiaPriceStateLabel } from "@/lib/pricing/russia-price-snapshot-state";
+import { PriceFilterInput } from "@/components/catalog/PriceFilterInput";
 
 const fuels: Array<"Все" | CarFuel> = ["Все", "Бензин", "Дизель", "Гибрид", "Газ"];
 const transmissions = ["Все", "Автомат", "Механика", "Вариатор"] as const;
@@ -76,7 +77,7 @@ function catalogPrice(car: CatalogCar, destination: "BY" | "RU", currency: "USD"
   return car.calculation.calculationAvailable ? formatBelarusCurrencyPair(car.price, car.calculation.rates, currency === "BYN" ? "BYN" : "USD") : "Расчёт уточняется";
 }
 
-export function PremiumCatalog({ catalog, initialSearch, destination, currency }: { catalog: CatalogPage; initialSearch: CatalogSearch; destination: "BY" | "RU"; currency: "USD" | "BYN" | "RUB" | "EUR" }) {
+export function PremiumCatalog({ catalog, initialSearch, destination, currency, priceConversionUnavailable = false }: { catalog: CatalogPage; initialSearch: CatalogSearch; destination: "BY" | "RU"; currency: "USD" | "BYN" | "RUB" | "EUR"; priceConversionUnavailable?: boolean }) {
   const { cars } = catalog;
   const router = useRouter();
   const pathname = usePathname();
@@ -92,8 +93,8 @@ export function PremiumCatalog({ catalog, initialSearch, destination, currency }
   const [maxEngine, setMaxEngine] = useState(String(initialSearch.maxEngine ?? 8000));
   const [minPowerPs, setMinPowerPs] = useState(String(initialSearch.minPowerPs ?? 0));
   const [maxPowerPs, setMaxPowerPs] = useState(String(initialSearch.maxPowerPs ?? ""));
-  const [minPrice, setMinPrice] = useState(String(initialSearch.minPrice ?? 0));
-  const [maxPrice, setMaxPrice] = useState(String(initialSearch.maxPrice ?? CATALOG_MAX_PRICE_USD));
+  const [minPrice, setMinPrice] = useState(searchParams.get("minPrice") ?? "0");
+  const [maxPrice, setMaxPrice] = useState(searchParams.get("maxPrice") ?? "");
   const [minMileage, setMinMileage] = useState(String(initialSearch.minMileage ?? 0));
   const [maxMileage, setMaxMileage] = useState(String(initialSearch.maxMileage ?? CATALOG_MAX_MILEAGE_KM));
   const [transmission, setTransmission] = useState<(typeof transmissions)[number]>((initialSearch.transmission as (typeof transmissions)[number]) ?? "Все");
@@ -117,6 +118,7 @@ export function PremiumCatalog({ catalog, initialSearch, destination, currency }
     drive: drive === "Все" ? "" : drive,
     bodyType: bodyType === "Все" ? "" : bodyType,
     accidents: accidentFilter === "Без ДТП" ? "clear" : accidentFilter === "Есть страховые случаи" ? "with" : "",
+    destination: destination.toLowerCase(), currency,
   }, catalog.total, catalog.totalExact);
   const models = useMemo(() => ["Все", ...new Set([...modelOptions, ...cars.filter((car) => brand === "Все" || car.brand === brand).map((car) => car.model)])], [brand, cars, modelOptions]);
   const detailHref = (id: string) => {
@@ -157,9 +159,11 @@ export function PremiumCatalog({ catalog, initialSearch, destination, currency }
 
   const applySearch = (page = 1, override?: { sort?: "newest" | "price-asc" | "price-desc" }) => {
     const params = new URLSearchParams();
+    params.set("destination", destination.toLowerCase());
+    params.set("currency", currency);
     const add = (key: string, value: string, fallback: string) => { if (value && value !== fallback) params.set(key, value); };
     add("q", query.trim(), ""); add("brand", brand, "Все"); add("model", model, "Все"); add("trim", trim, "Все"); add("fuel", fuel, "Все");
-    add("yearFrom", yearFrom, String(catalogYearFrom())); add("yearTo", yearTo, String(catalogYearTo())); add("minEngine", minEngine, "0"); add("maxEngine", maxEngine, "8000"); add("minPrice", minPrice, "0"); add("maxPrice", maxPrice, String(CATALOG_MAX_PRICE_USD)); add("minMileage", minMileage, "0"); add("maxMileage", maxMileage, String(CATALOG_MAX_MILEAGE_KM));
+    add("yearFrom", yearFrom, String(catalogYearFrom())); add("yearTo", yearTo, String(catalogYearTo())); add("minEngine", minEngine, "0"); add("maxEngine", maxEngine, "8000"); add("minPrice", minPrice, "0"); add("maxPrice", maxPrice, ""); add("minMileage", minMileage, "0"); add("maxMileage", maxMileage, String(CATALOG_MAX_MILEAGE_KM));
     add("minPowerPs", minPowerPs, "0"); add("maxPowerPs", maxPowerPs, "");
     add("transmission", transmission, "Все"); add("drive", drive, "Все"); add("bodyType", bodyType, "Все"); add("sort", override?.sort ?? sort, "newest");
     if (accidentFilter === "Без ДТП") params.set("accidents", "clear");
@@ -183,7 +187,7 @@ export function PremiumCatalog({ catalog, initialSearch, destination, currency }
     setMinPowerPs("0");
     setMaxPowerPs("");
     setMinPrice("0");
-    setMaxPrice(String(CATALOG_MAX_PRICE_USD));
+    setMaxPrice("");
     setMinMileage("0");
     setMaxMileage(String(CATALOG_MAX_MILEAGE_KM));
     setTransmission("Все");
@@ -219,7 +223,8 @@ export function PremiumCatalog({ catalog, initialSearch, destination, currency }
           <div className="filter-pair"><label className="filter-select"><span>Год от</span><select value={yearFrom} onChange={(event) => setYearFrom(event.target.value)}>{YEAR_OPTIONS.map((item) => <option key={item} value={item}>{item}</option>)}</select></label><label className="filter-select"><span>до</span><select value={yearTo} onChange={(event) => setYearTo(event.target.value)}>{YEAR_OPTIONS.map((item) => <option key={item} value={item}>{item}</option>)}</select></label></div>
           <div className="filter-pair"><label className="filter-select"><span>Объём от</span><select value={minEngine} onChange={(event) => setMinEngine(event.target.value)}><option value="0">Любой</option>{ENGINE_MIN_OPTIONS.filter(Boolean).map((item) => <option key={item} value={item}>{(item / 1_000).toFixed(1)} л</option>)}</select></label><label className="filter-select"><span>до</span><select value={maxEngine} onChange={(event) => setMaxEngine(event.target.value)}>{ENGINE_MAX_OPTIONS.map((item) => <option key={item} value={item}>{item === 8_000 ? "Любой" : `${(item / 1_000).toFixed(1)} л`}</option>)}</select></label></div>
           <div className="filter-pair"><label className="filter-select"><span>Мощность от, л. с.</span><select value={minPowerPs} onChange={(event) => setMinPowerPs(event.target.value)}><option value="0">Любая</option>{POWER_PS_OPTIONS.map((item) => <option key={item} value={item}>{item}</option>)}</select></label><label className="filter-select"><span>Мощность до, л. с.</span><select value={maxPowerPs} onChange={(event) => setMaxPowerPs(event.target.value)}><option value="">Любая</option>{POWER_PS_OPTIONS.map((item) => <option key={item} value={item}>{item}</option>)}</select></label></div>
-          <div className="filter-pair"><label className="filter-select"><span>Цена от, $</span><input className="filter-number-input" type="number" inputMode="numeric" min="0" step="1" placeholder="Любая" value={minPrice === "0" ? "" : minPrice} onChange={(event) => setMinPrice(event.target.value || "0")} /></label><label className="filter-select"><span>Цена до, $</span><input className="filter-number-input" type="number" inputMode="numeric" min="0" step="1" placeholder="Любая" value={maxPrice === String(CATALOG_MAX_PRICE_USD) ? "" : maxPrice} onChange={(event) => setMaxPrice(event.target.value || String(CATALOG_MAX_PRICE_USD))} /></label></div>
+          {priceConversionUnavailable && <p role="alert">Курс для ценового фильтра временно недоступен. Поиск выполнен без ограничения по цене.</p>}
+          <div className="filter-pair"><label className="filter-select"><span>Цена от, {currency}</span><PriceFilterInput className="filter-number-input" placeholder="Любая" value={minPrice === "0" ? "" : minPrice} onChange={(value) => setMinPrice(value || "0")} /></label><label className="filter-select"><span>Цена до, {currency}</span><PriceFilterInput className="filter-number-input" placeholder="Любая" value={maxPrice} onChange={(value) => setMaxPrice(value)} /></label></div>
           <div className="filter-pair"><label className="filter-select"><span>Пробег от, км</span><input className="filter-number-input" type="number" inputMode="numeric" min="0" step="1000" placeholder="Любой" value={minMileage === "0" ? "" : minMileage} onChange={(event) => setMinMileage(event.target.value || "0")} /></label><label className="filter-select"><span>Пробег до, км</span><input className="filter-number-input" type="number" inputMode="numeric" min="0" step="1000" placeholder="Любой" value={maxMileage === String(CATALOG_MAX_MILEAGE_KM) ? "" : maxMileage} onChange={(event) => setMaxMileage(event.target.value || String(CATALOG_MAX_MILEAGE_KM))} /></label></div>
           <fieldset><legend>Тип двигателя</legend><div className="filter-pills">{fuels.map((item) => <button className={fuel === item ? "is-selected" : ""} type="button" key={item} onClick={() => setFuel(item)}>{item}</button>)}</div></fieldset>
           <fieldset><legend>Коробка передач</legend><div className="filter-pills">{transmissions.map((item) => <button className={transmission === item ? "is-selected" : ""} type="button" key={item} onClick={() => setTransmission(item)}>{item}</button>)}</div></fieldset>

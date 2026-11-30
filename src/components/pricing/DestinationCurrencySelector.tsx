@@ -23,6 +23,9 @@ export function DestinationCurrencySelector({ initialDestination, initialCurrenc
     document.cookie = `cp_destination=${nextDestination}; Path=/; Max-Age=31536000; SameSite=Lax`;
     document.cookie = `cp_currency=${nextCurrency}; Path=/; Max-Age=31536000; SameSite=Lax`;
     const params = new URLSearchParams(search.toString());
+    if (nextDestination !== destination || nextCurrency !== currency) {
+      for (const key of ["minPrice", "maxPrice", "price_min", "price_max"]) params.delete(key);
+    }
     params.set("destination", nextDestination);
     params.set("currency", nextCurrency);
     router.push(`${pathname}${params.size ? `?${params.toString()}` : ""}`, { scroll: false });

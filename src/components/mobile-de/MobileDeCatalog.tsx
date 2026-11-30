@@ -21,6 +21,7 @@ import { formatPowerPs } from "@/lib/format/power";
 import { loadRussiaPriceSnapshots } from "@/lib/pricing/russia-price-snapshots";
 import { readCalculationPreference } from "@/lib/pricing/country-preference";
 import type { RussiaPriceResult } from "@/lib/pricing/russia-pricing";
+import { convertPriceBoundToBase, europePriceFilterFactor } from "@/lib/pricing/catalog-price-filter";
 type SearchParams = Record<string, string | string[] | undefined>;
 
 function formatNumber(value: number | null | undefined) {
@@ -131,6 +132,16 @@ export async function MobileDeCatalog({ searchParams }: { searchParams: Promise<
   const params = await searchParams;
   const preference = await readCalculationPreference(params);
   const {filters, errors, valid} = parseMobileDeFilters(params);
+  const priceFactor = filters.price_min === undefined && filters.price_max === undefined
+    ? 1
+    : await europePriceFilterFactor(preference.destination, preference.currency);
+  const priceConversionUnavailable = priceFactor === null && (filters.price_min !== undefined || filters.price_max !== undefined);
+  const catalogFilters = {
+    ...filters,
+    ...(priceConversionUnavailable ? { price_min: undefined, price_max: undefined } : {}),
+    ...(!priceConversionUnavailable && filters.price_min ? { price_min: String(convertPriceBoundToBase(Number(filters.price_min), priceFactor)) } : {}),
+    ...(!priceConversionUnavailable && filters.price_max ? { price_max: String(convertPriceBoundToBase(Number(filters.price_max), priceFactor)) } : {}),
+  };
 
   return (
     <main className={styles.page}>
@@ -140,10 +151,10 @@ export async function MobileDeCatalog({ searchParams }: { searchParams: Promise<
       <CatalogDirections active="europe" preserveScroll />
       <div className={styles.layout}>
         <MobileDeFilterPanel>
-          <MobileDeFilterForm key={JSON.stringify(params)} params={params} initialErrors={errors} />
+          <MobileDeFilterForm key={JSON.stringify(params)} params={params} initialErrors={errors} currency={preference.currency} destination={preference.destination} priceConversionUnavailable={priceConversionUnavailable} />
         </MobileDeFilterPanel>
         <Suspense key={JSON.stringify(filters)} fallback={<CatalogResultsLoading />}>
-          {valid ? <CatalogResults filters={filters} destination={preference.destination} currency={preference.currency} /> : <section className={styles.results}><div className={styles.message} role="alert"><strong>Проверьте параметры поиска</strong><p>Исправьте отмеченные поля в фильтрах и повторите поиск.</p></div></section>}
+          {valid ? <CatalogResults filters={catalogFilters} displayFilters={filters} destination={preference.destination} currency={preference.currency} /> : <section className={styles.results}><div className={styles.message} role="alert"><strong>Проверьте параметры поиска</strong><p>Исправьте отмеченные поля в фильтрах и повторите поиск.</p></div></section>}
         </Suspense>
       </div>
     </main>
@@ -155,7 +166,7 @@ function CatalogResultsLoading() {
   return <section className={styles.results} aria-busy="true" aria-label="Загрузка объявлений"><div className={styles.resultsHeading}><h2>Автомобили из Европы</h2><span role="status">Загружаем объявления…</span></div><div className={styles.cards}>{Array.from({length:6},(_,index)=><div className={styles.skeletonCard} key={index}><div /><span /><span /></div>)}</div></section>;
 }
 
-async function CatalogResults({ filters, destination, currency }: { filters: MobileDeFilters; destination: "by" | "ru"; currency: "USD" | "BYN" | "RUB" | "EUR" }) {
+async function CatalogResults({ filters, displayFilters, destination, currency }: { filters: MobileDeFilters; displayFilters: MobileDeFilters; destination: "by" | "ru"; currency: "USD" | "BYN" | "RUB" | "EUR" }) {
   let catalog: Awaited<ReturnType<typeof getMobileDeListings>> | null = null;
   let error: MobileDeApiError | null = null;
   let exchangeRates: ExchangeRates | null = null;
@@ -178,7 +189,7 @@ async function CatalogResults({ filters, destination, currency }: { filters: Mob
     const stored = await loadRussiaPriceSnapshots("europe", entries.map((entry) => entry.listingId)).catch(() => null);
     for (const listing of catalog.data) russiaCalculations.set(listing.master_id, stored?.get(listing.master_id) ?? null);
   }
-  const nextParams = mobileDeFilterParams(filters, catalog?.page.next_cursor || undefined);
+  const nextParams = mobileDeFilterParams(displayFilters, catalog?.page.next_cursor || undefined);
   if (destination) { nextParams.set("destination", destination); nextParams.set("currency", currency); }
   return (
 
