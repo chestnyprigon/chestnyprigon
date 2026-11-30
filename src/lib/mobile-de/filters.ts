@@ -3,7 +3,7 @@ export const SORT_OPTIONS = [
   ["updated_desc", "Сначала новые в базе"], ["price_asc", "Сначала дешевле"], ["price_desc", "Сначала дороже"],
   ["mileage_asc", "Сначала с меньшим пробегом"], ["mileage_desc", "Сначала с большим пробегом"], ["updated_asc", "Сначала давно обновлённые"],
 ] as const;
-export const FILTER_FIELDS = [["make","Марка"],["model","Модель"],["fuel_type","Топливо"],["transmission","Коробка передач"],["body_type","Кузов"]] as const;
+export const FILTER_FIELDS = [["make","Марка"],["model","Модель"],["fuel_type","Топливо"],["transmission","Коробка передач"],["drive","Привод"],["body_type","Кузов"]] as const;
 export const RANGE_FIELDS = [
   ["price_min","Цена от, €",0,1_000_000_000],["price_max","Цена до, €",0,1_000_000_000],
   ["registration_year_min","Первая регистрация от",1886,2100],["registration_year_max","Первая регистрация до",1886,2100],

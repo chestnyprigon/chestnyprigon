@@ -1,4 +1,5 @@
 import type { MobileDeFacets } from "./types";
+import { normalizeMobileDeFilterOptions } from "./filter-values";
 
 // Values are API identifiers. In particular, 116d and 116D must stay distinct.
 const fields = {
@@ -6,6 +7,7 @@ const fields = {
   model: "models",
   fuel_type: "fuel_types",
   transmission: "transmissions",
+  drive: "drives",
   body_type: "body_types",
 } as const;
 
@@ -30,6 +32,10 @@ export function normalizeMobileDeFacets(payload: unknown): MobileDeFacets {
     if (!record.ranges || typeof record.ranges !== "object" || Array.isArray(record.ranges)) throw new Error("Invalid facet ranges");
     result.ranges = record.ranges as MobileDeFacets["ranges"];
   }
+  if (result.fuel_types) result.fuel_types = normalizeMobileDeFilterOptions("fuel_type", result.fuel_types);
+  if (result.transmissions) result.transmissions = normalizeMobileDeFilterOptions("transmission", result.transmissions);
+  if (result.drives) result.drives = normalizeMobileDeFilterOptions("drive", result.drives);
+  if (result.body_types) result.body_types = normalizeMobileDeFilterOptions("body_type", result.body_types);
   if (!Object.keys(result).length) throw new Error("Empty facets schema");
   return result;
 }

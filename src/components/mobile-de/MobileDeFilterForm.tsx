@@ -6,13 +6,13 @@ import { useRouter } from "next/navigation";
 import { SORT_OPTIONS, mobileDeFilterParams, parseMobileDeFilters, type FilterErrors, type FilterSearch, type FilterValues } from "@/lib/mobile-de/filters";
 import { mobileDeModelKey, normalizeMobileDeModels } from "@/lib/mobile-de/models";
 import { mobileDeMakeKey, normalizeMobileDeMakes } from "@/lib/mobile-de/makes";
-import { normalizeMobileDeField } from "@/lib/mobile-de/localization";
+import { canonicalMobileDeFilterValue, normalizeMobileDeFilterOptions } from "@/lib/mobile-de/filter-values";
 import type { MobileDeFacets } from "@/lib/mobile-de/types";
 import styles from "./MobileDeCatalog.module.css";
 
-const dictionaryKeys = { make: "makes", model: "models", fuel_type: "fuel_types", transmission: "transmissions", body_type: "body_types" } as const;
+const dictionaryKeys = { make: "makes", model: "models", fuel_type: "fuel_types", transmission: "transmissions", drive: "drives", body_type: "body_types" } as const;
 const filterGroups = [
-  ["make", "Марка"], ["model", "Модель"], ["fuel_type", "Топливо"], ["transmission", "Коробка передач"], ["body_type", "Кузов"],
+  ["make", "Марка"], ["model", "Модель"], ["fuel_type", "Топливо"], ["transmission", "Коробка передач"], ["drive", "Привод"], ["body_type", "Кузов"],
 ] as const;
 const rangeGroups = [
   [["price_min", "Цена от, €"], ["price_max", "Цена до, €"]],
@@ -126,7 +126,7 @@ export function MobileDeFilterForm({ params, initialErrors }: { params: FilterSe
     if (key === "model") return modelOptions;
     const dictionary = scoped[dictionaryKeys[key]] !== undefined ? scoped : facets;
     const values = dictionary[dictionaryKeys[key]] || [];
-    return [...new Set(values)].sort((a, b) => a.localeCompare(b, "ru"));
+    return normalizeMobileDeFilterOptions(key, values);
   };
 
   const dictionaryState = (key: keyof typeof dictionaryKeys) => key === "make" ? globalDictionary.status : key === "model" || (values.make && scoped[dictionaryKeys[key]] === undefined) ? makeDictionary.status : globalDictionary.status;
@@ -143,13 +143,13 @@ export function MobileDeFilterForm({ params, initialErrors }: { params: FilterSe
         const options = valueOptions(key);
         const status = dictionaryState(key);
         const disabled = (key === "model" && !values.make) || status === "loading" || status === "error";
-        const selectedValue = key === "make" ? selectedMakeValue || "" : key === "model" ? selectedModel || values.model || "" : values[key] || "";
+        const selectedValue = key === "make" ? selectedMakeValue || "" : key === "model" ? selectedModel || values.model || "" : key === "fuel_type" || key === "transmission" || key === "drive" || key === "body_type" ? canonicalMobileDeFilterValue(key, values[key] || "") : values[key] || "";
         return <label className={styles.field} key={key}>
           <span>{label}</span>
           <select name={key} value={selectedValue} onChange={(event) => update(key, event.target.value)} disabled={disabled} aria-invalid={Boolean(errors[key])}>
             <option value="">{key === "make" ? "Все марки" : key === "model" ? !values.make ? "Сначала выберите марку" : status === "loading" ? "Загружаем модели…" : "Все модели" : status === "loading" ? "Загружаем варианты…" : "Любое"}</option>
             {selectedValue && !options.includes(selectedValue) && <option value={selectedValue}>{selectedValue}</option>}
-            {options.map((option) => <option value={option} key={key === "model" ? mobileDeModelKey(option) : key === "make" ? mobileDeMakeKey(option) : option}>{key === "make" ? makeOptions.find((makeOption) => makeOption.value === option)?.label || option : key === "fuel_type" ? normalizeMobileDeField(option, "fuel") : key === "transmission" ? normalizeMobileDeField(option, "transmission") : option}</option>)}
+            {options.map((option) => <option value={option} key={key === "model" ? mobileDeModelKey(option) : key === "make" ? mobileDeMakeKey(option) : option}>{key === "make" ? makeOptions.find((makeOption) => makeOption.value === option)?.label || option : option}</option>)}
           </select>
           {status === "error" && <small role="status">Список временно недоступен. <button type="button" onClick={key === "model" ? makeDictionary.retry : globalDictionary.retry}>Повторить</button></small>}
           {errors[key] && <small role="alert">{errors[key]}</small>}

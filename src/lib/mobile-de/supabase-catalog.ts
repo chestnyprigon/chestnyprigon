@@ -5,6 +5,7 @@ import { mobileDeModelKey, normalizeMobileDeModels } from "./models";
 
 import { createSupabaseEuropePublicServerClient } from "@/lib/supabase/public-client";
 import { normalizeMobileDeField, normalizeMobileDeOptions } from "./localization";
+import { mobileDeFilterAliases, normalizeMobileDeFilterOptions } from "./filter-values";
 import { mobileDeMakeKey } from "./makes";
 import { EUROPE_HOMEPAGE_MODEL_PRIORITIES, homepageModelPostgrestFilter, selectHomepagePriorityRows } from "@/lib/catalog/homepage-model-priorities";
 import type { MobileDeFacets, MobileDeFilters, MobileDeListing, MobileDeListingPage } from "./types";
@@ -110,9 +111,10 @@ export async function getSupabaseMobileDeListings(filters: MobileDeFilters): Pro
     const aliases = filters.make ? await matchingModelValues(filters.make, filters.model) : [];
     query = aliases.length ? query.in("model", aliases) : query.ilike("model", literalIlikePattern(filters.model));
   }
-  if (filters.fuel_type) query = query.eq("fuel_type", filters.fuel_type);
-  if (filters.transmission) query = query.eq("transmission", filters.transmission);
-  if (filters.body_type) query = query.eq("body_type", filters.body_type);
+  if (filters.fuel_type) query = query.in("fuel_type", mobileDeFilterAliases("fuel_type", filters.fuel_type));
+  if (filters.transmission) query = query.in("transmission", mobileDeFilterAliases("transmission", filters.transmission));
+  if (filters.drive) query = query.in("drive", mobileDeFilterAliases("drive", filters.drive));
+  if (filters.body_type) query = query.in("body_type", mobileDeFilterAliases("body_type", filters.body_type));
   if (filters.price_min) query = query.gte("price_amount", Number(filters.price_min));
   if (filters.price_max) query = query.lte("price_amount", Number(filters.price_max));
   if (filters.registration_year_min) query = query.gte("registration_year", Number(filters.registration_year_min));
@@ -216,9 +218,10 @@ export async function getSupabaseMobileDeCount(filters: MobileDeFilters): Promis
     const aliases = filters.make ? await matchingModelValues(filters.make, filters.model) : [];
     query = aliases.length ? query.in("model", aliases) : query.ilike("model", literalIlikePattern(filters.model));
   }
-  if (filters.fuel_type) query = query.eq("fuel_type", filters.fuel_type);
-  if (filters.transmission) query = query.eq("transmission", filters.transmission);
-  if (filters.body_type) query = query.eq("body_type", filters.body_type);
+  if (filters.fuel_type) query = query.in("fuel_type", mobileDeFilterAliases("fuel_type", filters.fuel_type));
+  if (filters.transmission) query = query.in("transmission", mobileDeFilterAliases("transmission", filters.transmission));
+  if (filters.drive) query = query.in("drive", mobileDeFilterAliases("drive", filters.drive));
+  if (filters.body_type) query = query.in("body_type", mobileDeFilterAliases("body_type", filters.body_type));
   if (filters.price_min) query = query.gte("price_amount", Number(filters.price_min));
   if (filters.price_max) query = query.lte("price_amount", Number(filters.price_max));
   if (filters.registration_year_min) query = query.gte("registration_year", Number(filters.registration_year_min));
@@ -259,7 +262,14 @@ const readRawFacets = unstable_cache(async (make?: string): Promise<MobileDeFace
   const rawMakes = strings(row, "makes");
   if (!make) {
     const ranges = row.ranges && typeof row.ranges === "object" && !Array.isArray(row.ranges) ? row.ranges as MobileDeFacets["ranges"] : undefined;
-    return { makes: rawMakes, ranges };
+    return {
+      makes: rawMakes,
+      fuel_types: strings(row, "fuel_types"),
+      transmissions: strings(row, "transmissions"),
+      drives: strings(row, "drives"),
+      body_types: strings(row, "body_types"),
+      ranges,
+    };
   }
 
   const aliases = rawMakes.filter((value) => mobileDeMakeKey(value) === mobileDeMakeKey(make));
@@ -280,10 +290,11 @@ const readRawFacets = unstable_cache(async (make?: string): Promise<MobileDeFace
     models: merge("models"),
     fuel_types: merge("fuel_types"),
     transmissions: merge("transmissions"),
+    drives: merge("drives"),
     body_types: merge("body_types"),
     ranges,
   };
-}, ["mobile-de-raw-facets-v1"], { revalidate: 300 });
+}, ["mobile-de-raw-facets-v2"], { revalidate: 300 });
 
 async function matchingModelValues(make: string, model: string) {
   const key = mobileDeModelKey(model, make);
@@ -293,5 +304,12 @@ async function matchingModelValues(make: string, model: string) {
 
 export async function getSupabaseMobileDeFacets(make?: string): Promise<MobileDeFacets> {
   const facets = await readRawFacets(make);
-  return make ? { ...facets, models: normalizeMobileDeModels(facets.models ?? [], make) } : facets;
+  return {
+    ...facets,
+    models: make ? normalizeMobileDeModels(facets.models ?? [], make) : facets.models,
+    fuel_types: normalizeMobileDeFilterOptions("fuel_type", facets.fuel_types ?? []),
+    transmissions: normalizeMobileDeFilterOptions("transmission", facets.transmissions ?? []),
+    drives: normalizeMobileDeFilterOptions("drive", facets.drives ?? []),
+    body_types: normalizeMobileDeFilterOptions("body_type", facets.body_types ?? []),
+  };
 }

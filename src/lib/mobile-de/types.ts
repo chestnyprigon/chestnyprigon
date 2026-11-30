@@ -80,6 +80,7 @@ export type MobileDeFacets = {
   models?: string[];
   fuel_types?: string[];
   transmissions?: string[];
+  drives?: string[];
   body_types?: string[];
   ranges?: {
     count?: number;
@@ -92,6 +93,7 @@ export type MobileDeFilters = {
   model?: string;
   fuel_type?: string;
   transmission?: string;
+  drive?: string;
   body_type?: string;
   price_min?: string;
   price_max?: string;

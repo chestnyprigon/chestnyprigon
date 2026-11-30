@@ -1,4 +1,5 @@
 /** Approved exact-label translations based on the Mobile.de German-to-Russian dictionary. */
+import { canonicalMobileDeFilterValue, isMobileDeDriveOption } from "./filter-values";
 const FEATURE_DE_RU: Record<string, string> = {
   'ABS':'Антиблокировочная система (ABS)', 'Reifendruckkontrolle':'Контроль давления в шинах',
   'ESP':'Система курсовой устойчивости (ESP)', 'Zentralverriegelung':'Центральный замок',
@@ -128,19 +129,25 @@ export function normalizeMobileDeField(value: unknown, field: "fuel" | "transmis
   if (typeof value !== "string" || !value.trim()) return null;
   const raw = value.trim();
   const key = normKey(raw);
+  if (field === "fuel") return canonicalMobileDeFilterValue("fuel_type", raw);
+  if (field === "transmission") return canonicalMobileDeFilterValue("transmission", raw);
+  if (field === "drive") return canonicalMobileDeFilterValue("drive", raw);
   if (field === "body") {
     const demo = /,\s*(?:Vorführfahrzeug|Tageszulassung)$/i.test(raw);
     const clean = raw.replace(/,\s*(?:Vorführfahrzeug|Tageszulassung)$/i, "");
-    const mapped = EXACT_FIELD[normKey(clean)];
+    const canonical = canonicalMobileDeFilterValue("body_type", clean);
+    const mapped = canonical !== clean ? canonical : EXACT_FIELD[normKey(clean)] ?? null;
     return mapped ? `${mapped}${demo ? " (демо-автомобиль)" : ""}` : raw;
   }
-  return EXACT_FIELD[key] ?? raw;
+  const colorKeys = new Set(["blau", "blau metallic", "gelb", "gelb metallic", "grau", "grau metallic", "gris platinium", "grün", "grün metallic", "rot", "rot metallic", "schwarz", "schwarz metallic", "silber", "silber metallic", "weiß", "weiß matt", "weiß metallic", "perla nera", "olivine"]);
+  return colorKeys.has(key) ? EXACT_FIELD[key] ?? raw : raw;
 }
 
 export function normalizeMobileDeOption(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const raw = value.trim();
   if (!raw || NON_EQUIPMENT.test(raw)) return null;
+  if (isMobileDeDriveOption(raw)) return null;
   // Keep values already localized by this projection so backfills are idempotent.
   if (/[а-яё]/i.test(raw)) return raw;
   const exact = FEATURE_DE_RU[raw] ?? EXTRA_FEATURES[raw];

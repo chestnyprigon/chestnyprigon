@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { normalizeMobileDeField, normalizeMobileDeOptions } from "@/lib/mobile-de/localization";
+import { canonicalMobileDeFilterValue } from "@/lib/mobile-de/filter-values";
 
 const envCandidates = [process.env.DOTENV_CONFIG_PATH, ".env.local", "../../.env.local", ".env"]
   .filter((path): path is string => Boolean(path));
@@ -161,7 +162,10 @@ function eligible(item: Record<string, unknown>, allowlistedMasterIds: Set<strin
   const priceAmount = number(price.amount);
   const power = nested(item, "power");
   const powerValue = number(power.value);
-  const fuelType = text(nested(item, "fuel").code ?? item.fuel_type ?? item.fuel);
+  const fuelRaw = text(nested(item, "fuel").code ?? item.fuel_type ?? item.fuel);
+  const fuelType = fuelRaw ? canonicalMobileDeFilterValue("fuel_type", fuelRaw) : null;
+  const transmissionRaw = text(nested(item, "transmission").code ?? item.transmission);
+  const driveRaw = text(nested(item, "drive").code ?? item.drive);
   const mileage = number(item.mileage_km);
   const freshness = nested(item, "freshness");
   const sourceStatus = text(item.source_status ?? freshness.availability);
@@ -189,7 +193,8 @@ function eligible(item: Record<string, unknown>, allowlistedMasterIds: Set<strin
       mileage_km: mileage, engine_cc: number(item.engine_cc), power_ps: powerValue,
       price_amount: priceAmount, price_currency: text(price.currency) || "EUR", price_category: priceCategory,
       price_category_eligible: priceCategoryEligible,
-      fuel_type: fuelType, transmission: text(item.transmission), drive: text(item.drive),
+      fuel_type: fuelType, transmission: transmissionRaw ? canonicalMobileDeFilterValue("transmission", transmissionRaw) : null,
+      drive: driveRaw ? canonicalMobileDeFilterValue("drive", driveRaw) : null,
       body_type: text(item.body_type ?? item.body), color: text(item.color ?? item.color_ru), description: text(item.description),
       options: Array.isArray(item.options) ? item.options : [], source_url: sourceUrl,
       primary_image_url: text(nested(item, "primary_image").url) || images[0]?.source_url || null,
@@ -220,7 +225,10 @@ function eligibleCustomerCohort(item: Record<string, unknown>, cohort: Record<st
   const regValue = rawRegValue ? precision === "year" ? rawRegValue.slice(0, 4) : precision === "month" ? rawRegValue.slice(0, 7) : rawRegValue.slice(0, 10) : null;
   const registrationYear = regValue ? Number(regValue.slice(0, 4)) : null;
   const mileage = number(item.mileage_km);
-  const fuel = text(nested(item, "fuel").code ?? item.fuel_type ?? item.fuel);
+  const fuelRaw = text(nested(item, "fuel").code ?? item.fuel_type ?? item.fuel);
+  const fuel = fuelRaw ? canonicalMobileDeFilterValue("fuel_type", fuelRaw) : null;
+  const transmissionRaw = text(nested(item, "transmission").code ?? item.transmission);
+  const driveRaw = text(nested(item, "drive").code ?? item.drive);
   const price = nested(item, "price");
   const reportedNet = nested(item, "net_price");
   const netAmount = text(reportedNet.status) === "source_reported" && text(reportedNet.basis) === "netto"
@@ -260,8 +268,8 @@ function eligibleCustomerCohort(item: Record<string, unknown>, cohort: Record<st
       price_category_eligible: true, source_gross_amount: grossAmount,
       reported_net_amount: netAmount, price_basis: priceBasis,
       price_provenance: { basis: priceBasis, source_path: priceBasis === "netto" ? text(reportedNet.source_path) || "price.nt.amount" : text(price.source_path) || "price.grs.amount", provenance: price.provenance ?? null },
-      fuel_type: fuel, transmission: normalizeMobileDeField(text(item.transmission), "transmission"),
-      drive: normalizeMobileDeField(text(nested(item, "drive").code ?? item.drive), "drive"),
+      fuel_type: fuel, transmission: transmissionRaw ? canonicalMobileDeFilterValue("transmission", transmissionRaw) : null,
+      drive: driveRaw ? canonicalMobileDeFilterValue("drive", driveRaw) : null,
       body_type: normalizeMobileDeField(text(nested(item, "body").code ?? item.body_type ?? item.body), "body"),
       color: normalizeMobileDeField(text(item.color ?? item.color_ru), "color"), description: text(item.description),
       options: normalizeMobileDeOptions(item.options), source_url: sourceUrl,
@@ -360,7 +368,8 @@ async function checkListing(index: number) {
   if (!mapped) {
     const price = nested(item, "price");
     const category = text(price.category ?? price.evaluation ?? item.price_category ?? item.price_evaluation ?? item.price_rating);
-    const fuel = text(nested(item, "fuel").code ?? item.fuel_type ?? item.fuel);
+    const fuelRaw = text(nested(item, "fuel").code ?? item.fuel_type ?? item.fuel);
+    const fuel = fuelRaw ? canonicalMobileDeFilterValue("fuel_type", fuelRaw) : null;
     results[index] = { id, mapped: null, reason: isBatteryElectricFuel(fuel)
       ? "Pure electric vehicle excluded by catalog policy"
       : isCustomerCohort ? "Failed explicit cohort class, registration, mileage, price, source ID, or photo check" : category && !priceCategories.has(category) ? "Explicit price category is outside the allowed low/mid set" : "Failed active status, registration, power, mileage, or required-field check" };

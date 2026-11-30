@@ -43,7 +43,7 @@ const getCachedSupabaseFacets = unstable_cache(
     const { getSupabaseMobileDeFacets } = await import("./supabase-catalog");
     return getSupabaseMobileDeFacets(make);
   },
-  ["mobile-de-supabase-facets-v3"],
+  ["mobile-de-supabase-facets-v4"],
   { revalidate: 300 },
 );
 const getCachedSupabaseListing = unstable_cache(
