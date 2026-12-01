@@ -97,6 +97,11 @@ export type MobileDeFilters = {
   body_type?: string;
   price_min?: string;
   price_max?: string;
+  /** Internal display-currency bounds; added by the server, never exposed in the URL. */
+  display_price_destination?: "by" | "ru";
+  display_price_currency?: "RUB" | "USD" | "EUR" | "BYN";
+  display_price_min?: string;
+  display_price_max?: string;
   registration_year_min?: string;
   registration_year_max?: string;
   mileage_min?: string;

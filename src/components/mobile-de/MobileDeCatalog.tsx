@@ -21,7 +21,7 @@ import { formatPowerPs } from "@/lib/format/power";
 import { loadRussiaPriceSnapshots } from "@/lib/pricing/russia-price-snapshots";
 import { readCalculationPreference } from "@/lib/pricing/country-preference";
 import type { RussiaPriceResult } from "@/lib/pricing/russia-pricing";
-import { convertPriceBoundToBase, europePriceFilterFactor } from "@/lib/pricing/catalog-price-filter";
+import { convertRoundedDisplayPriceBoundToBase, europePriceFilterFactor } from "@/lib/pricing/catalog-price-filter";
 type SearchParams = Record<string, string | string[] | undefined>;
 
 function formatNumber(value: number | null | undefined) {
@@ -139,8 +139,11 @@ export async function MobileDeCatalog({ searchParams }: { searchParams: Promise<
   const catalogFilters = {
     ...filters,
     ...(priceConversionUnavailable ? { price_min: undefined, price_max: undefined } : {}),
-    ...(!priceConversionUnavailable && filters.price_min ? { price_min: String(convertPriceBoundToBase(Number(filters.price_min), priceFactor)) } : {}),
-    ...(!priceConversionUnavailable && filters.price_max ? { price_max: String(convertPriceBoundToBase(Number(filters.price_max), priceFactor)) } : {}),
+    ...(!priceConversionUnavailable && (filters.price_min !== undefined || filters.price_max !== undefined)
+      ? { display_price_destination: preference.destination, display_price_currency: preference.currency, display_price_min: filters.price_min, display_price_max: filters.price_max }
+      : {}),
+    ...(!priceConversionUnavailable && filters.price_min !== undefined ? { price_min: String(convertRoundedDisplayPriceBoundToBase(Number(filters.price_min), priceFactor, "min")) } : {}),
+    ...(!priceConversionUnavailable && filters.price_max !== undefined ? { price_max: String(convertRoundedDisplayPriceBoundToBase(Number(filters.price_max), priceFactor, "max")) } : {}),
   };
 
   return (

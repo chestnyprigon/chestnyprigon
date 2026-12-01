@@ -52,6 +52,38 @@ function applyMakeFilter<T extends { ilike: (column: string, pattern: string) =>
   return query.ilike("make", literalIlikePattern(make));
 }
 
+function displayPriceColumn(destination: NonNullable<MobileDeFilters["display_price_destination"]>, currency: NonNullable<MobileDeFilters["display_price_currency"]>) {
+  if (destination === "by") return currency === "USD" ? "belarus_total_usd" : "belarus_total_byn";
+  if (currency === "USD") return "russia_total_usd";
+  if (currency === "EUR") return "russia_total_eur";
+  return "russia_total_rub";
+}
+
+function applyPriceFilter<T extends { gte: (column: string, value: number) => T; lte: (column: string, value: number) => T; or: (filters: string) => T }>(query: T, filters: MobileDeFilters) {
+  if (filters.display_price_currency) {
+    const calculatedColumn = displayPriceColumn(filters.display_price_destination ?? "ru", filters.display_price_currency);
+    const calculatedBounds = [
+      filters.display_price_min !== undefined ? `${calculatedColumn}.gte.${Number(filters.display_price_min)}` : null,
+      filters.display_price_max !== undefined ? `${calculatedColumn}.lte.${Number(filters.display_price_max)}` : null,
+    ].filter((value): value is string => value !== null);
+    if (!calculatedBounds.length) return query;
+
+    // Cards with a stored Russian estimate use the same rounded amount as the
+    // filter. Other active Europe cards display a converted source EUR price.
+    const sourceBounds = [
+      filters.price_min !== undefined ? `price_amount.gte.${Number(filters.price_min)}` : null,
+      filters.price_max !== undefined ? `price_amount.lte.${Number(filters.price_max)}` : null,
+    ].filter((value): value is string => value !== null);
+    const branches = [`and(${calculatedBounds.join(",")})`];
+    if (sourceBounds.length) branches.push(`and(${calculatedColumn}.is.null,${sourceBounds.join(",")})`);
+    return query.or(branches.join(","));
+  }
+
+  if (filters.price_min !== undefined) query = query.gte("price_amount", Number(filters.price_min));
+  if (filters.price_max !== undefined) query = query.lte("price_amount", Number(filters.price_max));
+  return query;
+}
+
 function mapListing(row: Record<string, unknown>, gallery?: Array<Record<string, unknown>>): MobileDeListing {
   const options = normalizeMobileDeOptions(row.options);
   const images = gallery?.map((item) => ({
@@ -115,8 +147,7 @@ export async function getSupabaseMobileDeListings(filters: MobileDeFilters): Pro
   if (filters.transmission) query = query.in("transmission", mobileDeFilterAliases("transmission", filters.transmission));
   if (filters.drive) query = query.in("drive", mobileDeFilterAliases("drive", filters.drive));
   if (filters.body_type) query = query.in("body_type", mobileDeFilterAliases("body_type", filters.body_type));
-  if (filters.price_min) query = query.gte("price_amount", Number(filters.price_min));
-  if (filters.price_max) query = query.lte("price_amount", Number(filters.price_max));
+  query = applyPriceFilter(query, filters);
   if (filters.registration_year_min) query = query.gte("registration_year", Number(filters.registration_year_min));
   if (filters.registration_year_max) query = query.lte("registration_year", Number(filters.registration_year_max));
   if (filters.mileage_min) query = query.gte("mileage_km", Number(filters.mileage_min));
@@ -128,7 +159,8 @@ export async function getSupabaseMobileDeListings(filters: MobileDeFilters): Pro
 
   const sort = filters.sort || "updated_desc";
   const sortBy: Record<string, { column: string; ascending: boolean }> = {
-    price_asc: { column: "price_amount", ascending: true }, price_desc: { column: "price_amount", ascending: false },
+    price_asc: { column: filters.display_price_currency && filters.display_price_destination ? displayPriceColumn(filters.display_price_destination, filters.display_price_currency) : "price_amount", ascending: true },
+    price_desc: { column: filters.display_price_currency && filters.display_price_destination ? displayPriceColumn(filters.display_price_destination, filters.display_price_currency) : "price_amount", ascending: false },
     mileage_asc: { column: "mileage_km", ascending: true }, mileage_desc: { column: "mileage_km", ascending: false },
     updated_asc: { column: "source_updated_at", ascending: true }, updated_desc: { column: "source_updated_at", ascending: false },
   };
@@ -222,8 +254,7 @@ export async function getSupabaseMobileDeCount(filters: MobileDeFilters): Promis
   if (filters.transmission) query = query.in("transmission", mobileDeFilterAliases("transmission", filters.transmission));
   if (filters.drive) query = query.in("drive", mobileDeFilterAliases("drive", filters.drive));
   if (filters.body_type) query = query.in("body_type", mobileDeFilterAliases("body_type", filters.body_type));
-  if (filters.price_min) query = query.gte("price_amount", Number(filters.price_min));
-  if (filters.price_max) query = query.lte("price_amount", Number(filters.price_max));
+  query = applyPriceFilter(query, filters);
   if (filters.registration_year_min) query = query.gte("registration_year", Number(filters.registration_year_min));
   if (filters.registration_year_max) query = query.lte("registration_year", Number(filters.registration_year_max));
   if (filters.mileage_min) query = query.gte("mileage_km", Number(filters.mileage_min));

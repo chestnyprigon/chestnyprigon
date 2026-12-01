@@ -41,3 +41,12 @@ export function convertPriceBoundToBase(value: number, factor: number | null, pr
   const rounded = direction === "up" ? Math.ceil(scaled - 1e-9) : direction === "down" ? Math.floor(scaled + 1e-9) : Math.round(scaled);
   return rounded / scale;
 }
+
+/** Inclusive EUR bounds for a price that cards round to whole display-currency units. */
+export function convertRoundedDisplayPriceBoundToBase(value: number, factor: number | null, side: "min" | "max") {
+  const edge = value + (side === "min" ? -0.5 : 0.499999);
+  if (!factor || !Number.isFinite(factor) || factor <= 0) return edge;
+  // Keep the exact threshold in source currency. Rounding this to cents can
+  // admit cars whose rounded display price falls below the selected minimum.
+  return Math.max(0, edge / factor);
+}

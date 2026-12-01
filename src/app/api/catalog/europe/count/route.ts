@@ -1,7 +1,7 @@
 import { getMobileDeCount, MobileDeApiError } from "@/lib/mobile-de/api";
 import { parseMobileDeFilters } from "@/lib/mobile-de/filters";
 import { readCalculationPreference } from "@/lib/pricing/country-preference";
-import { convertPriceBoundToBase, europePriceFilterFactor } from "@/lib/pricing/catalog-price-filter";
+import { convertRoundedDisplayPriceBoundToBase, europePriceFilterFactor } from "@/lib/pricing/catalog-price-filter";
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -24,8 +24,11 @@ export async function GET(request: Request) {
     }
     const filters = {
       ...parsed.filters,
-      ...(parsed.filters.price_min ? { price_min: String(convertPriceBoundToBase(Number(parsed.filters.price_min), factor)) } : {}),
-      ...(parsed.filters.price_max ? { price_max: String(convertPriceBoundToBase(Number(parsed.filters.price_max), factor)) } : {}),
+      ...(factor !== null && (parsed.filters.price_min !== undefined || parsed.filters.price_max !== undefined)
+        ? { display_price_destination: preference.destination, display_price_currency: preference.currency, display_price_min: parsed.filters.price_min, display_price_max: parsed.filters.price_max }
+        : {}),
+      ...(parsed.filters.price_min !== undefined ? { price_min: String(convertRoundedDisplayPriceBoundToBase(Number(parsed.filters.price_min), factor, "min")) } : {}),
+      ...(parsed.filters.price_max !== undefined ? { price_max: String(convertRoundedDisplayPriceBoundToBase(Number(parsed.filters.price_max), factor, "max")) } : {}),
     };
     const count = await getMobileDeCount(filters);
     return Response.json({ count }, { headers: { "Cache-Control": "private, max-age=0, must-revalidate" } });
