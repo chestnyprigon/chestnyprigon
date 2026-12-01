@@ -39,6 +39,8 @@ export type CatalogSearch = {
   maxPowerPs?: number;
   minPrice?: number;
   maxPrice?: number;
+  priceCurrency?: "USD" | "BYN" | "RUB" | "EUR";
+  russiaPriceFilter?: boolean;
   minMileage?: number;
   maxMileage?: number;
   transmission?: string;
@@ -419,6 +421,8 @@ function normalizedSearch(search: CatalogSearch) {
     query: search.query?.trim() ?? "", brand: search.brand ?? "", model: search.model ?? "", generation: search.generation ?? "", trim: search.trim ?? "", fuel: search.fuel ?? "",
     yearFrom: search.yearFrom ?? catalogYearFrom(), yearTo: search.yearTo ?? catalogYearTo(), minPrice: search.minPrice ?? 0,
     maxPrice: search.maxPrice ?? CATALOG_MAX_PRICE_USD, minMileage: search.minMileage ?? 0, maxMileage: search.maxMileage ?? CATALOG_MAX_MILEAGE_KM,
+    priceCurrency: search.priceCurrency ?? "USD",
+    russiaPriceFilter: search.russiaPriceFilter ?? false,
     minEngine: search.minEngine ?? 0, maxEngine: search.maxEngine ?? 8_000,
     minPowerPs: Math.max(0, Math.min(500, search.minPowerPs ?? 0)),
     maxPowerPs: search.maxPowerPs == null ? null : Math.max(0, Math.min(500, search.maxPowerPs)),
@@ -513,14 +517,19 @@ async function loadCatalogPageUncached(search: CatalogSearch = {}, destination: 
   const pricingContextPromise = loadPricingContext();
   const publicBrandsPromise = input.includeBrands ? loadCatalogFilterOptions() : Promise.resolve({ brands: [] as string[] });
   const from = (input.page - 1) * input.perPage;
+  const priceColumn = destination === "ru"
+    ? input.priceCurrency === "USD" ? "russia_total_usd" : input.priceCurrency === "EUR" ? "russia_total_eur" : "russia_total_rub"
+    : "price_usd";
   let query = client
     .from("vehicles")
     .select("id,source_listing_id,manufacturer,model,generation,trim,model_year,first_registration_date,mileage_km,price_krw,price_usd,engine_cc,engine_power_ps,engine_power_kw,electric_motor_peak_kw,electric_30min_kw,system_combined_power_ps,system_combined_power_kw,power_basis,power_confidence,power_source_type,power_source_url,power_match_method,fuel_type,transmission,drive_type,body_type,exterior_color,location,vin_masked,source_url,published_at,source_updated_at,last_seen_at,status,is_public", input.includeCount ? { count: "exact" } : {})
-    .eq("is_public", true).eq("status", "active").neq("fuel_type", "전기").neq("fuel_type", "수소")
+    .eq("is_public", true).eq("status", "active")
     .gte("model_year", Math.min(input.yearFrom, input.yearTo)).lte("model_year", Math.max(input.yearFrom, input.yearTo))
-    .gte("price_usd", Math.min(input.minPrice, input.maxPrice)).lte("price_usd", Math.max(input.minPrice, input.maxPrice))
     .gte("mileage_km", Math.min(input.minMileage, input.maxMileage)).lte("mileage_km", Math.max(input.minMileage, input.maxMileage))
     .gte("engine_cc", Math.min(input.minEngine, input.maxEngine)).lte("engine_cc", Math.max(input.minEngine, input.maxEngine));
+  if (destination !== "ru" || input.russiaPriceFilter) {
+    query = query.gte(priceColumn, Math.min(input.minPrice, input.maxPrice)).lte(priceColumn, Math.max(input.minPrice, input.maxPrice));
+  }
   const powerFilter = powerFilterExpression(input.minPowerPs, input.maxPowerPs);
   if (powerFilter) query = query.or(powerFilter);
   if (input.brand) query = query.eq("manufacturer", input.brand);
@@ -550,7 +559,7 @@ async function loadCatalogPageUncached(search: CatalogSearch = {}, destination: 
     const term = input.query.replace(/[,%()]/g, " ").trim();
     if (term) query = query.or(`manufacturer.ilike.%${term}%,model.ilike.%${term}%,generation.ilike.%${term}%,trim.ilike.%${term}%`);
   }
-  query = input.sort === "price-asc" ? query.order("price_usd", { ascending: true }) : input.sort === "price-desc" ? query.order("price_usd", { ascending: false }) : query.order("published_at", { ascending: false }).order("id", { ascending: false });
+  query = input.sort === "price-asc" ? query.order(priceColumn, { ascending: true, nullsFirst: false }) : input.sort === "price-desc" ? query.order(priceColumn, { ascending: false, nullsFirst: false }) : query.order("published_at", { ascending: false }).order("id", { ascending: false });
   let vehicles: VehicleRow[] | null = null;
   let count: number | null = null;
   let hasMoreWithoutCount = false;
@@ -580,16 +589,19 @@ async function loadCatalogPageUncached(search: CatalogSearch = {}, destination: 
           models: ["model", "generation", "trim"],
         });
         if (!targetFilter) return [] as VehicleRow[];
-        const { data, error } = await client.from("vehicles")
+        let targetRowsQuery = client.from("vehicles")
           .select("id,source_listing_id,manufacturer,model,generation,trim,model_year,first_registration_date,mileage_km,price_krw,price_usd,engine_cc,engine_power_ps,engine_power_kw,electric_motor_peak_kw,electric_30min_kw,system_combined_power_ps,system_combined_power_kw,power_basis,power_confidence,power_source_type,power_source_url,power_match_method,fuel_type,transmission,drive_type,body_type,exterior_color,location,vin_masked,source_url,published_at,source_updated_at,last_seen_at,status,is_public")
-          .eq("is_public", true).eq("status", "active").neq("fuel_type", "전기").neq("fuel_type", "수소")
+          .eq("is_public", true).eq("status", "active")
           .gte("model_year", Math.min(input.yearFrom, input.yearTo)).lte("model_year", Math.max(input.yearFrom, input.yearTo))
-          .gte("price_usd", Math.min(input.minPrice, input.maxPrice)).lte("price_usd", Math.max(input.minPrice, input.maxPrice))
           .gte("mileage_km", Math.min(input.minMileage, input.maxMileage)).lte("mileage_km", Math.max(input.minMileage, input.maxMileage))
           .gte("engine_cc", Math.min(input.minEngine, input.maxEngine)).lte("engine_cc", Math.max(input.minEngine, input.maxEngine))
           .or(targetFilter)
           .order("published_at", { ascending: false, nullsFirst: false }).order("id", { ascending: false })
           .limit(4);
+        if (destination !== "ru" || input.russiaPriceFilter) {
+          targetRowsQuery = targetRowsQuery.gte(priceColumn, Math.min(input.minPrice, input.maxPrice)).lte(priceColumn, Math.max(input.minPrice, input.maxPrice));
+        }
+        const { data, error } = await targetRowsQuery;
         if (error) throw new Error(`Homepage model query failed: ${error.message}`);
         return (data ?? []) as VehicleRow[];
       }));
@@ -664,23 +676,28 @@ export function loadCatalogPage(search: CatalogSearch = {}, destination: "by" | 
  * The filter counter runs while a visitor changes parameters. It must not load
  * photos, reports, pricing or the first page of cars merely to learn a number.
  */
-export async function loadCatalogCount(search: CatalogSearch = {}) {
+export async function loadCatalogCount(search: CatalogSearch = {}, destination: "by" | "ru" = "by") {
   const input = normalizedSearch(search);
   if (input.accidents) {
     // The accident summary still needs report-aware filtering. This is an
     // uncommon explicit filter; keep its existing, exact behaviour.
-    return (await loadCatalogPage({ ...search, homepageMix: false })).total;
+    return (await loadCatalogPage({ ...search, homepageMix: false }, destination)).total;
   }
 
   const client = createSupabasePublicServerClient();
+  const priceColumn = destination === "ru"
+    ? input.priceCurrency === "USD" ? "russia_total_usd" : input.priceCurrency === "EUR" ? "russia_total_eur" : "russia_total_rub"
+    : "price_usd";
   let query = client
     .from("vehicles")
     .select("id", { count: "exact", head: true })
-    .eq("is_public", true).eq("status", "active").neq("fuel_type", "전기").neq("fuel_type", "수소")
+    .eq("is_public", true).eq("status", "active")
     .gte("model_year", Math.min(input.yearFrom, input.yearTo)).lte("model_year", Math.max(input.yearFrom, input.yearTo))
-    .gte("price_usd", Math.min(input.minPrice, input.maxPrice)).lte("price_usd", Math.max(input.minPrice, input.maxPrice))
     .gte("mileage_km", Math.min(input.minMileage, input.maxMileage)).lte("mileage_km", Math.max(input.minMileage, input.maxMileage))
     .gte("engine_cc", Math.min(input.minEngine, input.maxEngine)).lte("engine_cc", Math.max(input.minEngine, input.maxEngine));
+  if (destination !== "ru" || input.russiaPriceFilter) {
+    query = query.gte(priceColumn, Math.min(input.minPrice, input.maxPrice)).lte(priceColumn, Math.max(input.minPrice, input.maxPrice));
+  }
   const powerFilter = powerFilterExpression(input.minPowerPs, input.maxPowerPs);
   if (powerFilter) query = query.or(powerFilter);
   if (input.brand) query = query.eq("manufacturer", input.brand);

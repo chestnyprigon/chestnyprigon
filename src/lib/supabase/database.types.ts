@@ -75,6 +75,9 @@ export type Database = {
           mileage_km: number;
           price_krw: number;
           price_usd: number | null;
+          russia_total_rub: number | null;
+          russia_total_usd: number | null;
+          russia_total_eur: number | null;
           engine_cc: number | null;
           fuel_type: string;
           transmission: string | null;

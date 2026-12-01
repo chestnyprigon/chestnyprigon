@@ -139,7 +139,8 @@ async function KoreaShowcase({ destination, currency }: { destination: "by" | "r
       minMileage: 0,
       maxMileage: CATALOG_MAX_MILEAGE_KM,
       minPrice: 0,
-      maxPrice: CATALOG_MAX_PRICE_USD,
+      maxPrice: destination === "ru" ? 100_000_000 : CATALOG_MAX_PRICE_USD,
+      priceCurrency: currency,
     }, destination);
     cards = catalog.cars.map((car) => koreaCard(car, destination, currency));
   } catch (error) {

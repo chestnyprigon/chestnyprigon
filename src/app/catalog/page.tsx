@@ -38,13 +38,17 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
     accidents: get("accidents") === "clear" ? "clear" : get("accidents") === "with" ? "with" : undefined,
     sort: get("sort") === "price-asc" ? "price-asc" : get("sort") === "price-desc" ? "price-desc" : "newest",
   };
-  const factor = get("minPrice") === undefined && get("maxPrice") === undefined
+  const hasPriceFilter = get("minPrice") !== undefined || get("maxPrice") !== undefined;
+  const factor = preference.destination === "ru" || !hasPriceFilter
     ? 1
     : await koreaPriceFilterFactor(preference.destination, preference.currency);
-  const priceConversionUnavailable = factor === null && (get("minPrice") !== undefined || get("maxPrice") !== undefined);
+  const priceConversionUnavailable = factor === null && hasPriceFilter;
+  const maxPriceDefault = preference.destination === "ru" ? 100_000_000 : CATALOG_MAX_PRICE_USD;
   const catalogSearch = { ...search,
+    priceCurrency: preference.currency,
+    russiaPriceFilter: preference.destination === "ru" && hasPriceFilter,
     minPrice: priceConversionUnavailable ? 0 : get("minPrice") === undefined ? search.minPrice : convertPriceBoundToBase(search.minPrice ?? 0, factor, 0, "up"),
-    maxPrice: priceConversionUnavailable ? CATALOG_MAX_PRICE_USD : get("maxPrice") === undefined ? search.maxPrice : convertPriceBoundToBase(search.maxPrice ?? CATALOG_MAX_PRICE_USD, factor, 0, "down"),
+    maxPrice: priceConversionUnavailable ? CATALOG_MAX_PRICE_USD : get("maxPrice") === undefined ? maxPriceDefault : preference.destination === "ru" ? search.maxPrice : convertPriceBoundToBase(search.maxPrice ?? CATALOG_MAX_PRICE_USD, factor, 0, "down"),
   };
   const catalog = await loadCatalogPage(catalogSearch, preference.destination);
   return <PremiumCatalog key={`${JSON.stringify(search)}:${preference.destination}:${preference.currency}`} catalog={catalog} initialSearch={search} destination={preference.destination.toUpperCase() as "BY" | "RU"} currency={preference.currency} priceConversionUnavailable={priceConversionUnavailable} />;
