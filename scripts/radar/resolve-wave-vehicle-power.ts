@@ -123,9 +123,10 @@ async function main() {
       // Encar also places short chassis codes such as C7, 4G, L33, G15 and
       // G70 in BadgeDetail. These identify a generation, not an engine trim;
       // passing them as a trim blocks otherwise exact make/model/year/cc matches.
-      const generationOnlyTrim = normalizedTrim === badgeDetail
-        && (/^(?:\d[A-Z]\d?|[A-Z]{1,2}\d{2,3}|L\d{2,3}|G\d{2}|9\d{2})$/i.test(normalizedTrim)
-          || /^\d+(?:st|nd|rd|th)$/i.test(normalizedTrim) && /세대/.test(`${badgeDetail} ${String(snapshot.Model ?? "")}`));
+      const ordinalGenerationTrim = /^\d+(?:st|nd|rd|th)$/i.test(normalizedTrim)
+        && /세대/.test(`${badgeDetail} ${String(snapshot.Model ?? "")}`);
+      const generationOnlyTrim = ordinalGenerationTrim || (normalizedTrim === badgeDetail
+        && /^(?:\d[A-Z]\d?|[A-Z]{1,2}\d{2,3}|L\d{2,3}|G\d{2}|9\d{2})$/i.test(normalizedTrim));
       const trim = generationOnlyTrim ? undefined : normalized.trim;
       const badge = generationOnlyTrim ? String(snapshot.Badge ?? "") : undefined;
       const input = {
