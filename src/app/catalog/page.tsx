@@ -43,8 +43,8 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
     : await koreaPriceFilterFactor(preference.destination, preference.currency);
   const priceConversionUnavailable = factor === null && (get("minPrice") !== undefined || get("maxPrice") !== undefined);
   const catalogSearch = { ...search,
-    minPrice: priceConversionUnavailable ? 0 : get("minPrice") === undefined ? search.minPrice : convertPriceBoundToBase(search.minPrice ?? 0, factor),
-    maxPrice: priceConversionUnavailable ? CATALOG_MAX_PRICE_USD : get("maxPrice") === undefined ? search.maxPrice : convertPriceBoundToBase(search.maxPrice ?? CATALOG_MAX_PRICE_USD, factor),
+    minPrice: priceConversionUnavailable ? 0 : get("minPrice") === undefined ? search.minPrice : convertPriceBoundToBase(search.minPrice ?? 0, factor, 0, "up"),
+    maxPrice: priceConversionUnavailable ? CATALOG_MAX_PRICE_USD : get("maxPrice") === undefined ? search.maxPrice : convertPriceBoundToBase(search.maxPrice ?? CATALOG_MAX_PRICE_USD, factor, 0, "down"),
   };
   const catalog = await loadCatalogPage(catalogSearch, preference.destination);
   return <PremiumCatalog key={`${JSON.stringify(search)}:${preference.destination}:${preference.currency}`} catalog={catalog} initialSearch={search} destination={preference.destination.toUpperCase() as "BY" | "RU"} currency={preference.currency} priceConversionUnavailable={priceConversionUnavailable} />;

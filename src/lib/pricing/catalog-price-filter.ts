@@ -34,6 +34,10 @@ export async function europePriceFilterFactor(destination: CalculationDestinatio
   return 1;
 }
 
-export function convertPriceBoundToBase(value: number, factor: number | null) {
-  return factor && Number.isFinite(factor) && factor > 0 ? value / factor : value;
+export function convertPriceBoundToBase(value: number, factor: number | null, precision = 2, direction: "up" | "down" | "nearest" = "nearest") {
+  if (!factor || !Number.isFinite(factor) || factor <= 0) return value;
+  const scale = 10 ** precision;
+  const scaled = value / factor * scale;
+  const rounded = direction === "up" ? Math.ceil(scaled - 1e-9) : direction === "down" ? Math.floor(scaled + 1e-9) : Math.round(scaled);
+  return rounded / scale;
 }
