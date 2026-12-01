@@ -27,9 +27,16 @@ const VALUES: Record<MobileDeFilterField, FilterValue[]> = {
     { label: "Седан", aliases: ["Седан", "Limousine"] },
     { label: "Универсал", aliases: ["Универсал", "Kombi"] },
     { label: "Малолитражный автомобиль", aliases: ["Малолитражный автомобиль", "Kleinwagen"] },
-    { label: "Минивэн / микроавтобус", aliases: ["Минивэн / микроавтобус", "Van/Minibus", "Kombi, Kleinbus bis 9 Sitze"] },
-    { label: "Спорткар / купе", aliases: ["Спорткар / купе", "Sportwagen/Coupé", "Coupe", "Coupé"] },
-    { label: "Кабриолет", aliases: ["Кабриолет", "Кабриолет / родстер", "Cabrio", "Cabriolet", "Roadster"] },
+    { label: "Минивэн / микроавтобус", aliases: ["Минивэн / микроавтобус", "Van/Minibus", "Kombi, Kleinbus bis 9 Sitze", "Универсал / микроавтобус до 9 мест"] },
+    { label: "Спорткар / купе", aliases: ["Спорткар / купе", "Sportwagen/Coupé", "Coupe", "Coupé", "Купе"] },
+    { label: "Кабриолет / родстер", aliases: ["Кабриолет", "Кабриолет / родстер", "Cabrio", "Cabriolet", "Roadster"] },
+    { label: "Фургон / спецтранспорт", aliases: [
+      "Фургон", "Фургон с закрытым кузовом", "Высокий фургон", "Высокий длинный фургон",
+      "Бортовой кузов", "Автомобиль для перевозки животных", "Автомобиль скорой помощи",
+      "Мобильный торговый кузов", "Kastenwagen", "Kastenwagen hoch", "Kastenwagen lang",
+      "Kastenwagen hoch/lang", "Pritsche", "Andere Nutzfahrzeuge",
+    ] },
+    { label: "Другой тип кузова", aliases: ["Другой тип кузова", "Andere", "Anderer Aufbau"] },
   ],
 };
 
