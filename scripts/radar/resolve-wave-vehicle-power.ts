@@ -112,16 +112,12 @@ async function main() {
       // A Korean LPG bi-fuel listing can be exposed as gasoline + LPG while
       // Vehicle Power's combustion catalog is keyed to LPG. Normalize only
       // this non-electrified fuel combination for catalog matching.
-      const isVolvoMildHybrid = normalized.manufacturer === "Volvo"
-        && /\bB[56]\b/i.test(`${normalized.model} ${normalized.trim ?? ""} ${String(snapshot.Badge ?? "")}`);
-      const powerFuelType = isVolvoMildHybrid
-        ? "hybrid"
-        : /lpg|lpi|엘피지/i.test(normalized.fuelType)
+      const powerFuelType = /lpg|lpi|엘피지/i.test(normalized.fuelType)
         && /gasoline|가솔린/i.test(normalized.fuelType)
         ? "lpg"
         : normalized.fuelType;
       const listingModel = normalized.manufacturer === "Porsche" && normalized.model === "718"
-        && /boxster|박스터/i.test(String(snapshot.Model ?? "")) ? "718 Boxster" : normalized.model;
+        && /boxster|박스터/i.test(String(snapshot.Model ?? "")) ? "718" : normalized.model;
       const badgeDetail = String(snapshot.BadgeDetail ?? "");
       const normalizedTrim = String(normalized.trim ?? "");
       // Encar also places short chassis codes such as C7, 4G, L33, G15 and
@@ -145,7 +141,13 @@ async function main() {
         market: "South Korea", year: normalized.modelYear,
         ...(normalized.firstRegistrationDate ? { firstRegistrationYear: Number(normalized.firstRegistrationDate.slice(0, 4)) } : {}),
         ...(normalized.engineCc ? { engineCc: normalized.engineCc } : {}),
-        powertrain: normalized.manufacturer === "Porsche"
+        powertrain: normalized.manufacturer === "Mercedes-Benz"
+          && normalized.engineCc === 2999
+          && /\b(?:AMG\s+)?E53e\b/i.test(`${normalized.trim ?? ""} ${String(snapshot.Badge ?? "")}`)
+          // Encar labels the W214 plug-in model as "AMG E53e"; recognize it
+          // explicitly so it matches the PHEV record rather than parallel HEV.
+          ? "hybrid_phev"
+          : normalized.manufacturer === "Porsche"
           && normalized.model === "911"
           && normalized.modelYear >= 2024
           && normalized.engineCc === 3591
