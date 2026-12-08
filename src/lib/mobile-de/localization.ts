@@ -1,5 +1,6 @@
 /** Approved exact-label translations based on the Mobile.de German-to-Russian dictionary. */
 import { canonicalMobileDeFilterValue, isMobileDeDriveOption } from "./filter-values";
+
 const FEATURE_DE_RU: Record<string, string> = {
   'ABS':'Антиблокировочная система (ABS)', 'Reifendruckkontrolle':'Контроль давления в шинах',
   'ESP':'Система курсовой устойчивости (ESP)', 'Zentralverriegelung':'Центральный замок',
@@ -100,6 +101,9 @@ const EXACT_FIELD: Record<string, string> = {
   "heckantrieb": "Задний привод", "rwd": "Задний привод", "hinterradantrieb": "Задний привод",
   "allrad": "Полный привод", "allradantrieb": "Полный привод", "awd": "Полный привод", "4x4": "Полный привод",
   "limousine": "Седан", "kombi": "Универсал", "kleinwagen": "Малолитражный автомобиль",
+  "седан": "Седан", "универсал": "Универсал", "малолитражный автомобиль": "Малолитражный автомобиль",
+  "минивэн/микроавтобус": "Минивэн / микроавтобус", "минивэн / микроавтобус": "Минивэн / микроавтобус",
+  "suv/внедорожник/пикап": "SUV / внедорожник / пикап",
   "sportwagen/coupé": "Спорткар / купе", "suv/geländewagen/pickup": "SUV / внедорожник / пикап",
   "van/minibus": "Минивэн / микроавтобус", "andere": "Другой тип кузова",
   "kastenwagen": "Фургон", "kastenwagen hoch": "Высокий фургон", "kastenwagen lang": "Длинный фургон",
@@ -122,7 +126,7 @@ const EXACT_FIELD: Record<string, string> = {
   "schaltgetriebe": "Механическая коробка передач", "manual transmission": "Механическая коробка передач",
 };
 
-const NON_EQUIPMENT = /^(?:Kategorie\s*:|Farbe\s*:|(?:стоимость в ЕС без расчетов|итоговый расчет в ходе консультации с менеджером)\.?$)/i;
+const NON_EQUIPMENT = /^(?:Kategorie\s*:|Категория автомобиля\s*:|Farbe\s*:|(?:стоимость в ЕС без расчетов|итоговый расчет в ходе консультации с менеджером)\.?$)/i;
 const normKey = (value: string) => value.trim().toLocaleLowerCase("de-DE").replace(/\s+/g, " ");
 
 export function normalizeMobileDeField(value: unknown, field: "fuel" | "transmission" | "drive" | "body" | "color"): string | null {

@@ -138,6 +138,25 @@ function text(value: unknown): string | null {
 }
 function number(value: unknown) { return typeof value === "number" && Number.isFinite(value) ? value : null; }
 function array(value: unknown) { return Array.isArray(value) ? value : []; }
+function optionFieldValue(item: Record<string, unknown>, label: RegExp): string | null {
+  for (const option of array(item.options)) {
+    const value = text(option);
+    const match = value?.match(label);
+    if (match?.[1]?.trim()) return match[1].trim();
+  }
+  return null;
+}
+function bodySourceValue(item: Record<string, unknown>): string | null {
+  const body = nested(item, "body");
+  const direct = text(body.label_ru ?? body.label ?? body.code ?? item.body_type ?? item.body);
+  const fromOption = optionFieldValue(item, /^(?:Kategorie|Категория автомобиля)\s*:\s*(.+)$/i);
+  const value = direct || fromOption;
+  return value && !/^(?:andere|другая)$/i.test(value) ? value : null;
+}
+function colorSourceValue(item: Record<string, unknown>): string | null {
+  const direct = text(nested(item, "color").label_ru ?? nested(item, "color").label ?? item.color ?? item.color_ru);
+  return direct || optionFieldValue(item, /^(?:Farbe|Außenfarbe|Цвет(?: по объявлению)?)\s*:\s*(.+)$/i);
+}
 function proofStatus(item: Record<string, unknown>, allowlistedMasterIds: Set<string>) {
   const masterId = text(item.master_id);
   if (masterId && allowlistedMasterIds.has(masterId)) return "proven_verified";
@@ -185,6 +204,8 @@ function eligible(item: Record<string, unknown>, allowlistedMasterIds: Set<strin
     !priceCategoryEligible || !priceAmount || !powerValue || powerValue > 160 || !mileage && mileage !== 0 || mileage > 100_000 || isNewVehicle) return null;
   const title = text(item.title) || [make, text(item.model)].filter(Boolean).join(" ");
   const sourceUrl = text(item.source_url) || `https://suchen.mobile.de/fahrzeuge/details.html?id=${encodeURIComponent(sourceId)}`;
+  const bodyRaw = bodySourceValue(item);
+  const colorRaw = colorSourceValue(item);
   return {
     listing: {
       master_id: masterId, source_id: sourceId, title, make, model: text(item.model),
@@ -195,7 +216,7 @@ function eligible(item: Record<string, unknown>, allowlistedMasterIds: Set<strin
       price_category_eligible: priceCategoryEligible,
       fuel_type: fuelType, transmission: transmissionRaw ? canonicalMobileDeFilterValue("transmission", transmissionRaw) : null,
       drive: driveRaw ? canonicalMobileDeFilterValue("drive", driveRaw) : null,
-      body_type: text(item.body_type ?? item.body), color: text(item.color ?? item.color_ru), description: text(item.description),
+      body_type: normalizeMobileDeField(bodyRaw, "body"), color: normalizeMobileDeField(colorRaw, "color"), description: text(item.description),
       options: Array.isArray(item.options) ? item.options : [], source_url: sourceUrl,
       primary_image_url: text(nested(item, "primary_image").url) || images[0]?.source_url || null,
       source_status: "active", proof_status: "proven_verified", is_new_vehicle: false,
@@ -207,6 +228,7 @@ function eligible(item: Record<string, unknown>, allowlistedMasterIds: Set<strin
         proof_reference: text(item.proof_reference ?? item.proof_id),
         price_category_eligibility_basis: priceCategory ? "master_api_detail" : "filtered_candidate_cohort_allowlist",
         verified_at: text(freshness.last_successful_source_check_at),
+        source_specifications: { body_type: bodyRaw, color: colorRaw },
       },
     },
     images: [...new Map(images.map((image) => [`${image.position}:${image.source_url}`, image])).values()],
@@ -257,6 +279,8 @@ function eligibleCustomerCohort(item: Record<string, unknown>, cohort: Record<st
   const model = text(item.model) || modelParts.join(" ") || modelGroup;
   const title = text(item.title) || `${make} ${model}`;
   const sourceUrl = text(item.source_url) || `https://suchen.mobile.de/fahrzeuge/details.html?id=${encodeURIComponent(sourceId)}`;
+  const bodyRaw = bodySourceValue(item);
+  const colorRaw = colorSourceValue(item);
   return {
     listing: {
       master_id: masterId, source_id: sourceId, title, make, model,
@@ -268,10 +292,11 @@ function eligibleCustomerCohort(item: Record<string, unknown>, cohort: Record<st
       price_category_eligible: true, source_gross_amount: grossAmount,
       reported_net_amount: netAmount, price_basis: priceBasis,
       price_provenance: { basis: priceBasis, source_path: priceBasis === "netto" ? text(reportedNet.source_path) || "price.nt.amount" : text(price.source_path) || "price.grs.amount", provenance: price.provenance ?? null },
-      fuel_type: fuel, transmission: transmissionRaw ? canonicalMobileDeFilterValue("transmission", transmissionRaw) : null,
+      fuel_type: fuel,
+      transmission: transmissionRaw ? canonicalMobileDeFilterValue("transmission", transmissionRaw) : null,
       drive: driveRaw ? canonicalMobileDeFilterValue("drive", driveRaw) : null,
-      body_type: normalizeMobileDeField(text(nested(item, "body").code ?? item.body_type ?? item.body), "body"),
-      color: normalizeMobileDeField(text(item.color ?? item.color_ru), "color"), description: text(item.description),
+      body_type: normalizeMobileDeField(bodyRaw, "body"),
+      color: normalizeMobileDeField(colorRaw, "color"), description: text(item.description),
       options: normalizeMobileDeOptions(item.options), source_url: sourceUrl,
       primary_image_url: text(nested(item, "primary_image").url) || images.find((image) => image.is_primary)?.source_url || images[0]?.source_url || null,
       source_status: availability === "active" ? "active" : "unknown", proof_status: "customer_selected", is_new_vehicle: false,
@@ -284,10 +309,10 @@ function eligibleCustomerCohort(item: Record<string, unknown>, cohort: Record<st
           version: "mobile-de-de-ru/2026-11-10.1",
           original_values: {
             fuel_type: fuel,
-            transmission: text(item.transmission),
-            drive: text(nested(item, "drive").code ?? item.drive),
-            body_type: text(nested(item, "body").code ?? item.body_type ?? item.body),
-            color: text(item.color ?? item.color_ru),
+            transmission: transmissionRaw,
+            drive: driveRaw,
+            body_type: bodyRaw,
+            color: colorRaw,
             options: item.options ?? [],
           },
         },
@@ -368,8 +393,7 @@ async function checkListing(index: number) {
   if (!mapped) {
     const price = nested(item, "price");
     const category = text(price.category ?? price.evaluation ?? item.price_category ?? item.price_evaluation ?? item.price_rating);
-    const fuelRaw = text(nested(item, "fuel").code ?? item.fuel_type ?? item.fuel);
-    const fuel = fuelRaw ? canonicalMobileDeFilterValue("fuel_type", fuelRaw) : null;
+    const fuel = text(nested(item, "fuel").code ?? item.fuel_type ?? item.fuel);
     results[index] = { id, mapped: null, reason: isBatteryElectricFuel(fuel)
       ? "Pure electric vehicle excluded by catalog policy"
       : isCustomerCohort ? "Failed explicit cohort class, registration, mileage, price, source ID, or photo check" : category && !priceCategories.has(category) ? "Explicit price category is outside the allowed low/mid set" : "Failed active status, registration, power, mileage, or required-field check" };
