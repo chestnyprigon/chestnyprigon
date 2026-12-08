@@ -92,7 +92,7 @@ export function MobileDePriceCalculator({ listing, exchangeRates, destination = 
             source: "Mobile.de", masterId: listing.master_id, sourceId: listing.source_id, title,
             firstRegistration, mileageKm: listing.mileage_km, sourceUrl: source,
           },
-          calculationSnapshot: isVan ? { type: "manager_consultation", transportClass: "VAN", sourcePriceEur: amount, priceBasis: listing.price?.basis, destination, displayPrice: formattedTotal } : destination === "ru" ? { ...activeRussiaCalculation, destination: "RU", currency, displayTotal: formattedTotal } : { ...calculation, preferential, destination: "BY", currency: "BYN" },
+          calculationSnapshot: isVan ? { type: "manager_consultation", transportClass: listing.transport_class, sourcePriceEur: amount, priceBasis: listing.price?.basis, destination, displayPrice: formattedTotal } : destination === "ru" ? { ...activeRussiaCalculation, destination: "RU", currency, displayTotal: formattedTotal } : { ...calculation, preferential, destination: "BY", currency: "BYN" },
           pageUrl: window.location.href,
         }),
       });
