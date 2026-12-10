@@ -32,7 +32,6 @@
 @media(max-width:620px){.page>:not(:global(.catalog-header)){width:calc(100% - 32px)}.cardTitle{font-size:15px;min-height:38px}.specs{font-size:10px;line-height:1.6;min-height:44px}.cardEstimate strong{font-size:clamp(13px,4vw,19px)}}
 .cardMeta{color:#9baab4;font-size:9px;margin-bottom:8px}
 .cardTrim{color:#8797a3!important;font-size:10px!important;font-weight:600!important;margin:5px 0 0!important}
-.cardPriceNote{color:#71828e;font-size:9px;line-height:1.4;margin:4px 0 0;text-transform:none}
 .card>:global(.result-car-body){display:flex;flex:1;flex-direction:column}
 .card>:global(.result-car-body)>footer{margin-top:auto}
 .cardTitle{display:block;color:#f3f5f1!important;font-size:17px!important;font-weight:800;letter-spacing:-.04em;line-height:1.25;min-height:0!important;margin:0!important;text-decoration:none}

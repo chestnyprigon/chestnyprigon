@@ -120,8 +120,7 @@ function CatalogCard({ car, returnTo, eager = false, priceFactor, currency, dest
       </div>
       <footer>
         <div>
-          <CatalogPrice price={price} />
-          <p className={styles.cardPriceNote}>{priceInfo}</p>
+          <CatalogPrice price={price} info={priceInfo} />
         </div>
       </footer>
     </div>
