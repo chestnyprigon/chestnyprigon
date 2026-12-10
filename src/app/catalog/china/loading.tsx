@@ -1,9 +1,14 @@
 import { CatalogNavigation } from "@/components/mobile-de/CatalogNavigation";
-import styles from "@/components/mobile-de/MobileDeCatalog.module.css";
+import styles from "./china.module.css";
 
 export default function ChinaCatalogLoading() {
-  return <main className={styles.page} aria-busy="true">
+  return <main className={styles.page} aria-busy="true" aria-label="Загружаем каталог автомобилей из Китая">
     <CatalogNavigation active="china" />
-    <section className={styles.hero}><div><p className={styles.eyebrow}>КАТАЛОГ АВТОМОБИЛЕЙ · КИТАЙ</p><h1>Автомобили<br />из Китая</h1><p role="status">Загружаем сохранённые объявления…</p></div></section>
+    <section className={styles.loadState}>
+      <span className={styles.eyebrow}>КАТАЛОГ АВТОМОБИЛЕЙ · КИТАЙ</span>
+      <h1>Загружаем каталог</h1>
+      <p>Получаем актуальные предложения и фотографии автомобилей.</p>
+      <div className={styles.loadCards} aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <div key={index}><span /><b /><i /></div>)}</div>
+    </section>
   </main>;
 }

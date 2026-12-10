@@ -8,6 +8,20 @@ const execFile = promisify(execFileCallback);
 const DEFAULT_DB_PATH = "/Users/koredigital/Developer/mobile.de/cars.china.publication.db";
 const PAGE_SIZE = 24;
 
+function normalizeLocalFacets(facets: ChinaCatalogFacets, brand = ""): ChinaCatalogFacets {
+  const prices = new Map<string, ChinaCatalogFacets["priceClasses"][number]>();
+  for (const item of facets.priceClasses) {
+    const label = item.value === "cash_price_negotiable" ? "Цена обсуждается" : "Фиксированная полная цена";
+    const current = prices.get(item.value);
+    prices.set(item.value, { value: item.value, label, count: (current?.count || 0) + (item.count || 0) });
+  }
+  return {
+    ...facets,
+    models: brand ? facets.models.map((item) => chinaModelFacet(brand, item)) : [],
+    priceClasses: [...prices.values()],
+  };
+}
+
 const PYTHON = String.raw`
 import sqlite3, json, sys
 db, mode, arg = sys.argv[1:4]
@@ -112,7 +126,7 @@ async function run<T>(mode: "facets" | "list" | "detail", value = ""): Promise<T
 
 export async function getLocalChinaFacets(brand?: string): Promise<ChinaCatalogFacets> {
   const result = await run<ChinaCatalogFacets>("facets", brand || "");
-  return { ...result, models: result.models.map((item) => chinaModelFacet(brand || "", item)) };
+  return normalizeLocalFacets(result, brand || "");
 }
 
 export async function getLocalChinaListings(filters: ChinaCatalogFilters): Promise<ChinaCatalogPage> {
@@ -123,7 +137,7 @@ export async function getLocalChinaListings(filters: ChinaCatalogFilters): Promi
     const model_name_latin = chinaModelName(car.brand_en, car.series_id, car.series_ru);
     return { ...car, model_name_latin, title_latin: chinaListingTitle(car.brand_en, model_name_latin, car.registration_year) };
   });
-  return { ...result, items, facets: { ...result.facets, models: result.facets.models.map((item) => chinaModelFacet(filters.brand || "", item)) } };
+  return { ...result, items, facets: normalizeLocalFacets(result.facets, filters.brand || "") };
 }
 
 export async function getLocalChinaListing(skuId: string): Promise<ChinaCatalogDetail | null> {

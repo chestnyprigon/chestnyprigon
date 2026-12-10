@@ -3,3 +3,30 @@
 @media(max-width:920px){.hero{padding-top:35px}.layout{grid-template-columns:1fr}.filters{position:static}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.heroNote{flex-basis:220px}.page :global(.filterToggle){border-radius:7px}}
 @media(max-width:620px){.page{padding-left:15px;padding-right:15px}.hero{align-items:start;display:block;padding:28px 0 21px}.hero h1{font-size:43px}.hero>div:first-child>p:last-child{font-size:12px}.heroNote{display:none}.page :global(.directions){gap:7px;margin-bottom:13px}.page :global(.directions a){flex:1;font-size:11px;padding:12px 6px;text-align:center}.layout{gap:14px}.filters{gap:12px;padding:13px}.dictionaryGrid{gap:8px}.field>span{font-size:10px}.field input,.field select{font-size:11px;height:37px;padding:0 7px}.resultsHeading{align-items:start;flex-direction:column;gap:3px}.resultsHeading h2{font-size:19px}.resultsHeading>span{text-align:left}.cards{gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}.cardImage{aspect-ratio:1.18}.cardBody{padding:9px}.cardMeta{font-size:9px}.cardTitle{font-size:13px;min-height:34px}.specs{font-size:9px;min-height:28px;margin:5px 0 7px}.cardStatus{font-size:8px;gap:4px;overflow:hidden;padding:7px 0}.cardFooter{align-items:start;flex-direction:column;gap:6px;padding-top:8px}.cardEstimate strong{font-size:16px}.cardEstimate small{font-size:8px}.detailsLink{font-size:9px}.footer{flex-direction:column;gap:6px}.nextPage a{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.card,.cardImage img{transition:none}}
+
+/* Keep the China listing cards on the same grid and card rhythm as Europe. */
+.cards{gap:14px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.card{display:flex;flex-direction:column;border-radius:9px;overflow:hidden}
+.cardImage{aspect-ratio:1.5}
+.cardBody{display:flex;flex:1;flex-direction:column;padding:16px}
+.cardMeta{font-size:10px;min-height:15px}
+.cardTitle{font-size:17px;line-height:1.28;margin-top:8px;min-height:44px}
+.specs{font-size:10px;line-height:1.65;min-height:34px;margin:8px 0 12px}
+.cardStatus{margin-top:auto;min-height:35px;white-space:normal}
+.cardFooter{margin-top:0;min-height:60px}
+.cardEstimate strong{font-size:clamp(15px,1.35vw,20px)}
+.countryTag{border:1px solid #ffffff29;border-radius:99px;background:#07130fc7;padding:6px 9px}
+@media(max-width:1100px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.cards{gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}.cardImage{aspect-ratio:1.25}.cardBody{padding:10px}.cardTitle{font-size:14px;min-height:38px}.specs{font-size:9px;min-height:44px;margin:6px 0 8px}.cardStatus{align-items:flex-start;min-height:40px;white-space:normal}.cardFooter{align-items:flex-start;flex-direction:column;gap:7px;min-height:84px;padding-top:9px}.cardEstimate strong{font-size:clamp(13px,4vw,17px)}.detailsLink{font-size:9px}}
+.loadState{padding:46px 0}.loadState h1,.loadError h1{font-size:clamp(30px,4vw,48px);letter-spacing:-.05em;margin:12px 0}.loadState>p,.loadError>p{color:var(--china-muted);font-size:13px;line-height:1.6}.loadCards{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:24px}.loadCards>div{animation:china-pulse 1.4s ease-in-out infinite alternate;background:var(--china-panel);border:1px solid var(--china-line);border-radius:9px;padding:12px}.loadCards>div>span{aspect-ratio:1.5;background:#162b3b;display:block}.loadCards b,.loadCards i{background:#162b3b;border-radius:4px;display:block;height:15px;margin-top:14px;width:78%}.loadCards i{height:11px;margin-top:9px;width:52%}.loadError{margin:70px auto;max-width:660px;padding:32px;border:1px solid var(--china-line);border-radius:12px;background:var(--china-panel)}.loadError>div{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}.loadError button,.loadError a{align-items:center;background:var(--china-accent);border:0;border-radius:6px;color:#fff;cursor:pointer;display:inline-flex;font:inherit;font-size:12px;font-weight:800;gap:8px;justify-content:center;min-height:42px;padding:0 15px;text-decoration:none}.loadError a{background:transparent;border:1px solid var(--china-line);color:var(--china-ink)}
+@keyframes china-pulse{to{opacity:.62}}
+@media(max-width:620px){.loadCards{grid-template-columns:repeat(2,minmax(0,1fr))}.loadState{padding:28px 0}.loadError{margin:34px auto;padding:22px}}
+@media(prefers-reduced-motion:reduce){.loadCards>div{animation:none}}
+/* Match the Europe catalogue content width at every breakpoint. */
+.page{padding-left:0;padding-right:0}
+.page>:not(:global(.catalog-header)){width:calc(100% - 48px);max-width:1240px}
+.card{border-radius:7px}
+.cardTitle{font-size:19px;min-height:48px}
+.specs{font-size:11px;line-height:1.8;min-height:40px}
+.cardEstimate strong{font-size:clamp(16px,1.35vw,22px)}
+@media(max-width:620px){.page>:not(:global(.catalog-header)){width:calc(100% - 32px)}.cardTitle{font-size:15px;min-height:38px}.specs{font-size:10px;line-height:1.6;min-height:44px}.cardEstimate strong{font-size:clamp(13px,4vw,19px)}}

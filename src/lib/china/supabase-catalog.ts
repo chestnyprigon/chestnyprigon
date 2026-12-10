@@ -52,7 +52,7 @@ function applyFilters<T extends {
   ilike: (column: string, pattern: string) => T;
   or: (filters: string) => T;
 }>(query: T, filters: ChinaCatalogFilters) {
-  if (filters.brand) query = query.eq("brand_key", filters.brand);
+  if (filters.brand) query = query.eq("brand_key", filters.brand.toLowerCase());
   if (filters.model) query = query.eq("series_name_latin", filters.model);
   if (filters.registrationYearMin !== undefined) query = query.gte("registration_year", filters.registrationYearMin);
   if (filters.registrationYearMax !== undefined) query = query.lte("registration_year", filters.registrationYearMax);
@@ -88,9 +88,15 @@ function facetPayload(value: Json, brand = ""): ChinaCatalogFacets {
     });
   };
   const ranges = payload.ranges && typeof payload.ranges === "object" && !Array.isArray(payload.ranges) ? payload.ranges as Record<string, Json | undefined> : {};
+  const priceClasses = new Map<string, ChinaCatalogFacets["priceClasses"][number]>();
+  for (const item of facets("priceClasses")) {
+    const label = item.value === "cash_price_negotiable" ? "Цена обсуждается" : "Фиксированная полная цена";
+    const existing = priceClasses.get(item.value);
+    priceClasses.set(item.value, { value: item.value, label, count: (existing?.count || 0) + (item.count || 0) });
+  }
   return {
     brands: facets("brands"), models: facets("models").map((item) => chinaModelFacet(brand, item)), fuels: facets("fuels"), transmissions: facets("transmissions"),
-    drives: facets("drives"), bodyTypes: facets("bodyTypes"), priceClasses: facets("priceClasses"), inspectionReports: facets("inspectionReports"),
+    drives: facets("drives"), bodyTypes: facets("bodyTypes"), priceClasses: [...priceClasses.values()], inspectionReports: facets("inspectionReports"),
     ranges: { count: Number(ranges.count || 0), priceMin: typeof ranges.priceMin === "number" ? ranges.priceMin : null,
       priceMax: typeof ranges.priceMax === "number" ? ranges.priceMax : null,
       yearMin: typeof ranges.yearMin === "number" ? ranges.yearMin : null,
@@ -100,9 +106,19 @@ function facetPayload(value: Json, brand = ""): ChinaCatalogFacets {
 }
 
 export async function getSupabaseChinaFacets(brand?: string) {
-  const { data, error } = await createSupabasePublicServerClient().rpc("get_china_catalog_facets", { p_brand: brand || null });
+  const normalizedBrand = brand?.toLowerCase();
+  if (!brand) {
+    // The model selector is disabled until a make is chosen. Avoid building and
+    // transferring hundreds of irrelevant model options on the initial page.
+    const { data, error } = await createSupabasePublicServerClient().rpc("get_china_catalog_facets", { p_brand: null });
+    if (error) throw new Error(`China catalogue facets unavailable: ${error.message}`);
+    const result = facetPayload(data, "");
+    result.models = [];
+    return result;
+  }
+  const { data, error } = await createSupabasePublicServerClient().rpc("get_china_catalog_facets", { p_brand: normalizedBrand || null });
   if (error) throw new Error(`China catalogue facets unavailable: ${error.message}`);
-  return facetPayload(data, brand || "");
+  return facetPayload(data, normalizedBrand || "");
 }
 
 export async function getSupabaseChinaListings(filters: ChinaCatalogFilters): Promise<ChinaCatalogPage> {
@@ -115,10 +131,13 @@ export async function getSupabaseChinaListings(filters: ChinaCatalogFilters): Pr
     : filters.sort === "price-desc" ? { column: "price_cny", ascending: false }
       : filters.sort === "mileage-asc" ? { column: "mileage_km", ascending: true }
         : { column: "source_checked_at", ascending: false };
-  const { data, error, count } = await query.order(order.column, { ascending: order.ascending, nullsFirst: false })
-    .order("sku_id", { ascending: true }).range(offset, offset + PAGE_SIZE - 1);
+  const [listingResult, facets] = await Promise.all([
+    query.order(order.column, { ascending: order.ascending, nullsFirst: false })
+      .order("sku_id", { ascending: true }).range(offset, offset + PAGE_SIZE - 1),
+    getSupabaseChinaFacets(filters.brand),
+  ]);
+  const { data, error, count } = listingResult;
   if (error) throw new Error(`China catalogue query failed: ${error.message}`);
-  const facets = await getSupabaseChinaFacets(filters.brand);
   return { items: ((data || []) as unknown as PublicListing[]).map(mapListing), total: count || 0, page, pageSize: PAGE_SIZE, facets };
 }
 

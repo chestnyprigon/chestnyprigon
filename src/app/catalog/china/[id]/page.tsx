@@ -36,7 +36,13 @@ function Specs({ car }: { car: ChinaCatalogDetail }) {
 
 function Options({ car }: { car: ChinaCatalogDetail }) {
   if (!car.trim_options.length) return <p className={styles.muted}>Справочник оснащения для этой модели и комплектации пока не сопоставлен.</p>;
-  const grouped = Map.groupBy(car.trim_options, (item) => item.category_ru || "Другое");
+  const grouped = car.trim_options.reduce((result, item) => {
+    const category = item.category_ru || "Другое";
+    const items = result.get(category) || [];
+    items.push(item);
+    result.set(category, items);
+    return result;
+  }, new Map<string, ChinaCatalogDetail["trim_options"]>());
   return <div className={styles.optionGroups}>{Array.from(grouped, ([category, items]) => <details key={category}>
     <summary>{category} · {items.length}</summary>
     <ul>{items.map((item, index) => <li key={`${item.option_name}-${index}`}><span>{item.option_name}</span>{item.value_ru ? <b>{item.value_ru}</b> : null}</li>)}</ul>
