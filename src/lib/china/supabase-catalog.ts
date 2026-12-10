@@ -22,7 +22,6 @@ const LISTING_COLUMNS = [
 type PublicListing = Database["public"]["Views"]["china_catalog_public_listings"]["Row"];
 type PublicImage = Database["public"]["Views"]["china_catalog_public_images"]["Row"];
 type PublicOption = Database["public"]["Views"]["china_catalog_public_trim_options"]["Row"];
-type PublicTag = Database["public"]["Views"]["china_catalog_public_tags"]["Row"];
 
 function mapListing(row: PublicListing): ChinaCatalogListing {
   const model_name_latin = chinaModelName(row.brand_name_en, row.series_id, row.series_name_latin);
@@ -194,23 +193,20 @@ async function getSupabaseChinaListingUncached(skuId: string): Promise<ChinaCata
   if (!raw) return null;
   const row = raw as unknown as PublicListing;
   const base = mapListing(row);
-  const [imagesResult, optionsResult, tagsResult] = await Promise.all([
+  const [imagesResult, optionsResult] = await Promise.all([
     client.from("china_catalog_public_images").select("sku_id,position,public_url,is_primary,width,height")
       .eq("sku_id", skuId).order("position", { ascending: true }),
     row.car_id ? client.from("china_catalog_public_trim_options").select("car_id,position,category_ru,option_name_ru,value_ru")
       .eq("car_id", row.car_id).order("position", { ascending: true }) : Promise.resolve({ data: [], error: null }),
-    client.from("china_catalog_public_tags").select("sku_id,category,label_ru,evidence_status")
-      .eq("sku_id", skuId).order("category", { ascending: true }),
   ]);
-  for (const result of [imagesResult, optionsResult, tagsResult]) if (result.error) throw new Error("China catalogue detail data unavailable");
+  for (const result of [imagesResult, optionsResult]) if (result.error) throw new Error("China catalogue detail data unavailable");
   const images = (imagesResult.data || []) as PublicImage[];
   const options = (optionsResult.data || []) as PublicOption[];
-  const tags = (tagsResult.data || []) as PublicTag[];
   return {
     ...base,
     photos: images.map((image) => ({ position: image.position, photo_url: image.public_url, is_main: image.is_primary, category_ru: null })),
     trim_options: options.map((item) => ({ category_ru: item.category_ru, option_name: item.option_name_ru, value_ru: item.value_ru })),
-    tags: tags.map((tag) => ({ translation_ru: tag.label_ru, category: tag.category, evidence_status: tag.evidence_status })),
+    tags: [],
     inspection: row.inspection_report_status ? {
       report_status: row.inspection_report_status, display_label_ru: row.inspection_display_label || "Отчёт осмотра",
       source_provider: row.inspection_source_provider || "none", report_date_raw: row.inspection_report_date,

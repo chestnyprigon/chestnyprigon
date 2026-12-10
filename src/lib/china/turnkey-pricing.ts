@@ -21,10 +21,12 @@ export type ChinaTurnkeyQuote = {
   missing: string[];
   assumptions: string[];
   rateDate: string | null;
-  lines: Array<{ label: string; amount: number | null; currency: "USD" | "RUB" | "EUR" | "BYN"; note?: string }>;
+  lines: Array<{ label: string; amount: number | null; currency: "USD" | "RUB" | "EUR" | "BYN"; range?: [number, number] }>;
   government?: Record<string, number | null>;
   governmentRules?: string;
 };
+
+export type ChinaTurnkeyDisplayQuote = Pick<ChinaTurnkeyQuote, "destination" | "complete" | "currency" | "total" | "totalRange" | "subtotalKnown" | "rateDate" | "lines">;
 
 function requiredPrice(car: ChinaCatalogDetail) {
   if (!car.price_cny || car.price_cny <= 0) throw new Error("У объявления нет достоверной цены в юанях.");
@@ -64,7 +66,6 @@ export async function calculateChinaBelarusQuote(car: ChinaCatalogDetail): Promi
   let dutyMax: number | null = null;
   let recyclingMinByn: number | null = null;
   let recyclingMaxByn: number | null = null;
-  let ageNote: string | undefined;
   const missing: string[] = [];
   const bands = car.registration_year ? ageBoundaries(car.registration_year, new Date()) : null;
   if (kind === "electric") {
@@ -80,7 +81,6 @@ export async function calculateChinaBelarusQuote(car: ChinaCatalogDetail): Promi
       const nums = dues as number[];
       dutyMin = Math.min(...nums);
       dutyMax = Math.max(...nums);
-      if (dutyMin !== dutyMax) ageNote = "Диапазон учитывает отсутствие точной даты первой регистрации: возможна граница возрастной категории в течение года.";
       if (kind === "hybrid") assumptions.push("Для гибрида применена действующая в профиле ЧП формула ДВС; окончательная классификация силовой установки требует проверки документов.");
     }
   }
@@ -104,15 +104,15 @@ export async function calculateChinaBelarusQuote(car: ChinaCatalogDetail): Promi
     assumptions,
     rateDate: rates.rateDate,
     lines: [
-      { label: "Автомобиль по цене объявления", amount: round(priceUsd), currency: "USD" },
+      { label: "Автомобиль", amount: round(priceUsd), currency: "USD" },
       { label: "Доставка до Хоргоса с пакетом", amount: CHINA_COMMERCIAL.deliveryToHorgosUsd, currency: "USD" },
-      { label: "Хоргос — Минск", amount: CHINA_COMMERCIAL.horgosToDestinationUsd, currency: "USD" },
-      { label: "Комиссия за перевод · 2% от цены авто", amount: round(commissionUsd), currency: "USD" },
-      { label: "Услуга", amount: CHINA_COMMERCIAL.serviceUsd, currency: "USD" },
-      { label: "СВХ и декларант · профиль ЧП", amount: CHINA_COMMERCIAL.svhDeclarantEur, currency: "EUR" },
-      { label: "Таможенное оформление · профиль ЧП", amount: BY_CLEARANCE_EUR, currency: "EUR" },
-      { label: "Таможенная пошлина · предварительно", amount: dutyMin === dutyMax ? dutyMin : null, currency: "EUR", note: ageNote ?? (dutyMin !== null && dutyMax !== null ? `${dutyMin}–${dutyMax} EUR` : missing[0]) },
-      { label: "Утилизационный сбор", amount: recyclingMinByn === recyclingMaxByn ? recyclingMinByn : null, currency: "BYN", note: recyclingMinByn !== null && recyclingMaxByn !== null && recyclingMinByn !== recyclingMaxByn ? `${recyclingMinByn}–${recyclingMaxByn} BYN` : recyclingMinByn !== null ? `${recyclingMinByn} BYN · по профилю каталога Европы` : "Нужен год регистрации" },
+      { label: "Доставка Хоргос — Минск", amount: CHINA_COMMERCIAL.horgosToDestinationUsd, currency: "USD" },
+      { label: "Комиссия за перевод (2%)", amount: round(commissionUsd), currency: "USD" },
+      { label: "Услуги компании", amount: CHINA_COMMERCIAL.serviceUsd, currency: "USD" },
+      { label: "СВХ и декларант", amount: CHINA_COMMERCIAL.svhDeclarantEur, currency: "EUR" },
+      { label: "Таможенная пошлина", amount: dutyMin === dutyMax ? dutyMin : null, currency: "EUR", range: dutyMin !== null && dutyMax !== null && dutyMin !== dutyMax ? [dutyMin, dutyMax] : undefined },
+      { label: "Утилизационный сбор", amount: recyclingMinByn === recyclingMaxByn ? recyclingMinByn : null, currency: "BYN", range: recyclingMinByn !== null && recyclingMaxByn !== null && recyclingMinByn !== recyclingMaxByn ? [recyclingMinByn, recyclingMaxByn] : undefined },
+      { label: "Таможенное оформление", amount: BY_CLEARANCE_EUR, currency: "EUR" },
     ],
     government: { dutyMinEur: dutyMin, dutyMaxEur: dutyMax, svhDeclarantEur: CHINA_COMMERCIAL.svhDeclarantEur, utilizationMinByn: recyclingMinByn, utilizationMaxByn: recyclingMaxByn, customsClearanceEur: BY_CLEARANCE_EUR, totalMinUsd: totalLow, totalMaxUsd: totalHigh },
     governmentRules: "Пошлина предварительно рассчитана по той же формуле и льготному коэффициенту 50%, что использует профиль ЧП. Утилизационный сбор взят из возрастной таблицы текущего калькулятора Европы. Подтвердить таможенную классификацию и право на льготу до сделки.",
@@ -133,12 +133,12 @@ export async function calculateChinaRussiaQuote(car: ChinaCatalogDetail): Promis
   const assumptions = ["Комиссия 2% рассчитана только от цены автомобиля.", "Цена автомобиля пересчитана в RUB по курсу CNY ЦБ РФ; долларовые расходы — по курсу USD, тариф СВХ — по EUR.", "Возраст автомобиля передан в ТКС только по году первой регистрации; ТКС может отметить возраст как оценочный."];
   const missing: string[] = [];
   const lines: ChinaTurnkeyQuote["lines"] = [
-    { label: "Автомобиль по цене объявления", amount: round(priceRub), currency: "RUB" },
-    { label: "Доставка до Хоргоса с пакетом", amount: round(deliveryRub), currency: "RUB", note: "$1 650" },
-    { label: "Хоргос — Москва", amount: round(onwardDeliveryRub), currency: "RUB", note: "$2 500 · тот же тариф, что до Минска" },
-    { label: "Комиссия за перевод · 2% от цены авто", amount: round(commissionRub), currency: "RUB" },
-    { label: "Услуга", amount: round(serviceRub), currency: "RUB", note: "$500" },
-    { label: "СВХ и декларант · профиль ЧП", amount: round(svhRub), currency: "RUB", note: "$150 в EUR по курсу ЦБ РФ" },
+    { label: "Автомобиль", amount: round(priceRub), currency: "RUB" },
+    { label: "Доставка до Хоргоса с пакетом", amount: round(deliveryRub), currency: "RUB" },
+    { label: "Доставка Хоргос — Москва", amount: round(onwardDeliveryRub), currency: "RUB" },
+    { label: "Комиссия за перевод (2%)", amount: round(commissionRub), currency: "RUB" },
+    { label: "Услуги компании", amount: round(serviceRub), currency: "RUB" },
+    { label: "СВХ и декларант", amount: round(svhRub), currency: "RUB" },
   ];
   let government: Record<string, number | null> | undefined;
   let governmentRules: string | undefined;
@@ -159,7 +159,14 @@ export async function calculateChinaRussiaQuote(car: ChinaCatalogDetail): Promis
       } });
       government = { customsValueRub: tks.customsValueRub, dutyRub: tks.dutyRub, exciseRub: tks.exciseRub, vatRub: tks.vatRub, recyclingFeeRub: tks.recyclingFeeRub, customsProcessingFeeRub: tks.customsProcessingFeeRub, officialSubtotalRub: tks.officialSubtotalRub };
       governmentRules = `${tks.engine}; правила ${tks.rulesVersion}; мощность передана как оценочная из карточки источника.`;
-      lines.push({ label: "Таможенные и обязательные платежи", amount: round(tks.officialSubtotalRub), currency: "RUB", note: "Пошлина, акциз, НДС, утилизационный и таможенный сборы" });
+      const governmentItems = [
+        ["Таможенная пошлина", tks.dutyRub],
+        ["Акциз", tks.exciseRub],
+        ["НДС", tks.vatRub],
+        ["Утилизационный сбор", tks.recyclingFeeRub],
+        ["Таможенный сбор за оформление", tks.customsProcessingFeeRub],
+      ] as const;
+      lines.push(...governmentItems.filter(([, amount]) => amount > 0).map(([label, amount]) => ({ label, amount: round(amount), currency: "RUB" as const })));
     } catch {
       missing.push("ТКС не вернул расчёт государственных платежей; требуется повторная проверка.");
     }

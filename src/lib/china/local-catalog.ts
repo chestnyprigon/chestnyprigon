@@ -103,7 +103,7 @@ elif mode == 'detail':
         for photo in car['photos']: photo['is_main']=bool(photo['is_main'])
         car['trim_options']=rows('''SELECT category_ru,option_name,value_ru FROM publication_trim_options
           WHERE car_id=? ORDER BY category_ru,option_name''',(car['car_id'],)) if car.get('car_id') else []
-        car['tags']=rows('SELECT translation_ru,category,evidence_status FROM publication_tags WHERE sku_id=? ORDER BY category,normalized_key',(sku,))
+        car['tags']=[]
         car['inspection']=row('''SELECT report_status,display_label_ru,source_provider,report_date_raw,
           has_defect_imgs_evidence,source_notice_ru FROM prepared_inspection_summary WHERE sku_id=?''',(sku,))
         if car['inspection']: car['inspection']['has_defect_imgs_evidence']=bool(car['inspection']['has_defect_imgs_evidence'])

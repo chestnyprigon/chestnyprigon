@@ -1,40 +1,50 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { ChinaTurnkeyQuote } from "@/lib/china/turnkey-pricing";
+import { Calculator } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { DossierDestinationSelector } from "@/components/pricing/DossierDestinationSelector";
+import type { ChinaTurnkeyDisplayQuote } from "@/lib/china/turnkey-pricing";
 import styles from "./ChinaPriceCalculator.module.css";
 
-function amount(value: number | null, currency: "USD" | "RUB" | "EUR" | "BYN") {
+type Currency = "USD" | "BYN" | "RUB" | "EUR";
+
+function amount(value: number | null, currency: Currency) {
   if (value == null) return "Уточняется";
   return new Intl.NumberFormat("ru-RU", { style: "currency", currency, maximumFractionDigits: 0 }).format(value);
 }
 
-export function ChinaPriceCalculator({ skuId, initialDestination, initialCurrency }: { skuId: string; initialDestination: "by" | "ru"; initialCurrency: "USD" | "BYN" | "RUB" | "EUR" }) {
-  const router = useRouter();
-  const pathname = usePathname();
+function lineAmount(line: ChinaTurnkeyDisplayQuote["lines"][number], currency: Currency) {
+  if (line.amount !== null) return amount(line.amount, currency);
+  if (line.range) return `${amount(line.range[0], currency)} – ${amount(line.range[1], currency)}`;
+  return "Уточняется";
+}
+
+export function ChinaPriceCalculator({ skuId, initialDestination, initialCurrency }: { skuId: string; initialDestination: "by" | "ru"; initialCurrency: Currency }) {
   const search = useSearchParams();
-  const [destination, setDestination] = useState<"BY" | "RU">(initialDestination === "ru" ? "RU" : "BY");
-  const [currency, setCurrency] = useState(initialCurrency);
-  const [quote, setQuote] = useState<ChinaTurnkeyQuote | null>(null);
+  const urlDestination = search.get("destination");
+  const destination: "by" | "ru" = urlDestination === "ru" || urlDestination === "by" ? urlDestination : initialDestination;
+  const validCurrencies: Currency[] = destination === "by" ? ["USD", "BYN"] : ["RUB", "USD", "EUR"];
+  const urlCurrency = search.get("currency")?.toUpperCase();
+  const currency = validCurrencies.includes(urlCurrency as Currency)
+    ? urlCurrency as Currency
+    : validCurrencies.includes(initialCurrency) ? initialCurrency : destination === "ru" ? "RUB" : "USD";
+  const [quote, setQuote] = useState<ChinaTurnkeyDisplayQuote | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const allowedCurrencies = destination === "BY" ? ["USD", "BYN"] as const : ["RUB", "USD", "EUR"] as const;
-  function persistPreference(nextDestination: "BY" | "RU", nextCurrency: "USD" | "BYN" | "RUB" | "EUR") {
-    document.cookie = `cp_destination=${nextDestination === "BY" ? "by" : "ru"}; Path=/; Max-Age=31536000; SameSite=Lax`;
-    document.cookie = `cp_currency=${nextCurrency}; Path=/; Max-Age=31536000; SameSite=Lax`;
-    const params = new URLSearchParams(search.toString());
-    params.set("destination", nextDestination === "BY" ? "by" : "ru");
-    params.set("currency", nextCurrency);
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-  }
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoading(true);
+    setError("");
+    setQuote(null);
     fetch(`/api/catalog/china/${encodeURIComponent(skuId)}/price`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ destination, currency }), signal: controller.signal,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ destination: destination === "by" ? "BY" : "RU", currency }),
+      signal: controller.signal,
     }).then(async (response) => {
-      const payload = await response.json() as { quote?: ChinaTurnkeyQuote; error?: string };
+      const payload = await response.json() as { quote?: ChinaTurnkeyDisplayQuote; error?: string };
       if (!response.ok || !payload.quote) throw new Error(payload.error || "Не удалось загрузить расчёт.");
       setQuote(payload.quote);
     }).catch((cause: unknown) => {
@@ -43,21 +53,32 @@ export function ChinaPriceCalculator({ skuId, initialDestination, initialCurrenc
     return () => controller.abort();
   }, [skuId, destination, currency]);
 
-  return <section className={styles.calculator} aria-labelledby="china-price-title">
-    <header><div><span>КАТАЛОГ КИТАЯ</span><h2 id="china-price-title">Расчёт под ключ</h2></div></header>
-    <div className={styles.tabs} role="group" aria-label="Направление доставки">
-      <button type="button" aria-pressed={destination === "BY"} onClick={() => { const nextCurrency = currency === "RUB" || currency === "EUR" ? "USD" : currency; setDestination("BY"); setCurrency(nextCurrency); persistPreference("BY", nextCurrency); setLoading(true); setError(""); setQuote(null); }}>До Минска</button>
-      <button type="button" aria-pressed={destination === "RU"} onClick={() => { const nextCurrency = currency === "BYN" ? "RUB" : currency; setDestination("RU"); setCurrency(nextCurrency); persistPreference("RU", nextCurrency); setLoading(true); setError(""); setQuote(null); }}>До Москвы</button>
+  const total = quote?.totalRange
+    ? `${amount(quote.totalRange[0], currency)} – ${amount(quote.totalRange[1], currency)}`
+    : quote?.total !== null && quote?.total !== undefined
+      ? amount(quote.total, currency)
+      : quote?.subtotalKnown != null ? `${amount(quote.subtotalKnown, currency)} · уточняется` : "Уточняется";
+
+  return <section className={styles.calculator} aria-label="Расчёт автомобиля под ключ">
+    <DossierDestinationSelector initialDestination={initialDestination} initialCurrency={initialCurrency} />
+    <div className="dossier-total">
+      <span>Предварительная цена под ключ</span>
+      <strong>{total}</strong>
+      <small>{destination === "ru" ? "с доставкой и оформлением в России" : "с доставкой и оформлением в Беларуси"}</small>
     </div>
-    <label className={styles.currency}><span>Валюта расчёта</span><select value={currency} onChange={(event) => { const nextCurrency = event.target.value as typeof currency; setCurrency(nextCurrency); persistPreference(destination, nextCurrency); setLoading(true); setError(""); setQuote(null); }}>{allowedCurrencies.map((item) => <option value={item} key={item}>{item}</option>)}</select></label>
-    {loading ? <p className={styles.status}>Считаю по актуальным курсам валют…</p> : null}
-    {error ? <p className={styles.error} role="alert">{error}</p> : null}
-    {quote ? <>
-      <div className={styles.total}><span>{quote.complete ? "Итоговая оценка" : quote.totalRange ? "Ориентировочный диапазон" : "Известная часть расчёта"}</span><strong>{quote.totalRange ? `${amount(quote.totalRange[0], quote.currency)} – ${amount(quote.totalRange[1], quote.currency)}` : `${amount(quote.total ?? quote.subtotalKnown, quote.currency)}${quote.total !== null ? "" : " + уточнение"}`}</strong><small>{quote.complete ? "Предварительно, до проверки документов" : "Полная сумма пока не подтверждена"}</small></div>
-      <dl className={styles.lines}>{quote.lines.map((line, index) => <div key={`${line.label}-${index}`}><dt>{line.label}{line.note ? <small>{line.note}</small> : null}</dt><dd>{amount(line.amount, line.currency)}</dd></div>)}</dl>
-      {quote.missing.length ? <div className={styles.missing}><b>Нужно уточнить</b><ul>{quote.missing.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
-      {quote.rateDate ? <p className={styles.rate}>Расчёт по курсу на {quote.rateDate}</p> : null}
-    </> : null}
-    <p className={styles.disclaimer}>Итоговая сумма предварительная. Перед покупкой проверяем документы и стоимость доставки.</p>
+    <details className="dossier-calculation" open>
+      <summary><Calculator size={15} />Расчёт цены <span>⌄</span></summary>
+      <div className="dossier-client-table">
+        {loading ? <p><span>Загружаем расчёт</span><b>…</b></p> : null}
+        {error ? <p className={styles.error} role="alert">{error}</p> : null}
+        {quote?.lines.map((line, index) => <p className={line.label === "Автомобиль" ? "is-emphasis" : ""} key={`${line.label}-${index}`}><span>{line.label}</span><b>{lineAmount(line, currency)}</b></p>)}
+        {quote ? <>
+          {quote.total !== null || quote.totalRange ? <p className="is-total"><span>Итого в {destination === "ru" ? "России" : "Беларуси"}</span><b>{total}</b></p> : null}
+          {quote.total === null && !quote.totalRange ? <p className="is-total"><span>Окончательная сумма</span><b>Уточняется</b></p> : null}
+          {!quote.complete ? <p className={styles.estimateNote}><span>Итоговую сумму подтвердим по документам автомобиля</span></p> : null}
+          {quote.rateDate ? <small className="dossier-rate-note">Курс расчёта на {quote.rateDate}</small> : null}
+        </> : null}
+      </div>
+    </details>
   </section>;
 }
