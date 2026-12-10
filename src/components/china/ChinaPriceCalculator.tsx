@@ -74,8 +74,6 @@ export function ChinaPriceCalculator({ skuId, initialDestination, initialCurrenc
         {error ? <p className={styles.error} role="alert">{error}</p> : null}
         {quote?.lines.map((line, index) => <p className={line.label === "Автомобиль" ? "is-emphasis" : ""} key={`${line.label}-${index}`}><span>{line.label}</span><b>{lineAmount(line, currency)}</b></p>)}
         {quote ? <>
-          {quote.total !== null || quote.totalRange ? <p className="is-total"><span>Итого в {destination === "ru" ? "России" : "Беларуси"}</span><b>{total}</b></p> : null}
-          {quote.total === null && !quote.totalRange ? <p className="is-total"><span>Окончательная сумма</span><b>Уточняется</b></p> : null}
           {!quote.complete ? <p className={styles.estimateNote}><span>Итоговую сумму подтвердим по документам автомобиля</span></p> : null}
           {quote.rateDate ? <small className="dossier-rate-note">Курс расчёта на {quote.rateDate}</small> : null}
         </> : null}
