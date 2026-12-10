@@ -134,15 +134,26 @@ export async function getSupabaseChinaListings(filters: ChinaCatalogFilters): Pr
   const client = createSupabasePublicServerClient();
   const page = Math.max(1, Math.min(10_000, Math.trunc(filters.page || 1)));
   const offset = (page - 1) * PAGE_SIZE;
-  let query = client.from("china_catalog_public_listings").select(LISTING_COLUMNS, { count: "exact" });
-  query = applyFilters(query, filters);
   const order = filters.sort === "price-asc" ? { column: "price_cny", ascending: true }
     : filters.sort === "price-desc" ? { column: "price_cny", ascending: false }
       : filters.sort === "mileage-asc" ? { column: "mileage_km", ascending: true }
         : { column: "source_checked_at", ascending: false };
+  const readListingPage = async () => {
+    let query = client.from("china_catalog_public_listings").select(LISTING_COLUMNS, { count: "exact" });
+    query = applyFilters(query, filters);
+    return query.order(order.column, { ascending: order.ascending, nullsFirst: false })
+      .order("sku_id", { ascending: true }).range(offset, offset + PAGE_SIZE - 1);
+  };
+  const fetchListingPage = async () => {
+    let result = await readListingPage();
+    if (result.error?.code === "57014") {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      result = await readListingPage();
+    }
+    return result;
+  };
   const [listingResult, facets] = await Promise.all([
-    query.order(order.column, { ascending: order.ascending, nullsFirst: false })
-      .order("sku_id", { ascending: true }).range(offset, offset + PAGE_SIZE - 1),
+    fetchListingPage(),
     getSupabaseChinaFacets(filters.brand),
   ]);
   const { data, error, count } = listingResult;
