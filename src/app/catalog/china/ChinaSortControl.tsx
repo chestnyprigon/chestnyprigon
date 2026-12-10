@@ -1,6 +1,6 @@
 'use client';
 
-import type { ChangeEvent } from 'react';
+import { useRouter } from 'next/navigation';
 
 type ChinaSortControlProps = {
   className: string;
@@ -10,19 +10,18 @@ type ChinaSortControlProps = {
 };
 
 export function ChinaSortControl({ className, selected, options, preservedParams }: ChinaSortControlProps) {
-  const submitOnChange = (event: ChangeEvent<HTMLSelectElement>) => {
-    event.currentTarget.form?.requestSubmit();
-  };
+  const router = useRouter();
 
   return (
-    <form action="/catalog/china" method="get" className={className}>
-      {preservedParams.map(([key, value]) => (
-        <input key={key} type="hidden" name={key} value={value} />
-      ))}
+    <div className={className}>
       <label htmlFor="china-sort">Сортировка</label>
-      <select id="china-sort" name="sort" defaultValue={selected ?? 'newest'} onChange={submitOnChange}>
+      <select id="china-sort" name="sort" key={selected} defaultValue={selected ?? 'newest'} onChange={(event) => {
+        const params = new URLSearchParams(preservedParams.map(([key, value]) => [key, value]));
+        params.set("sort", event.target.value);
+        router.push(`/catalog/china?${params}`, { scroll: false });
+      }}>
         {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
-    </form>
+    </div>
   );
 }

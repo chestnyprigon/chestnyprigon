@@ -35,27 +35,27 @@ def facets(brand=''):
     brands = rows('''SELECT brand_en AS value,brand_ru AS label,count(*) AS count
       FROM publication_candidates_localized GROUP BY brand_en,brand_ru ORDER BY brand_ru''')
     scoped = rows('''SELECT series_ru AS value,series_ru AS label,count(*) AS count
-      FROM publication_candidates_localized WHERE (?='' OR brand_en=?) AND series_ru IS NOT NULL
+      FROM publication_candidates_localized WHERE (?='' OR brand_en=? COLLATE NOCASE) AND series_ru IS NOT NULL
       GROUP BY series_ru ORDER BY series_ru''', (brand,brand))
     fuels = rows('''SELECT fuel_ru AS value,fuel_ru AS label FROM publication_candidates_localized
-      WHERE (?='' OR brand_en=?) AND fuel_ru IS NOT NULL GROUP BY fuel_ru ORDER BY fuel_ru''',(brand,brand))
+      WHERE (?='' OR brand_en=? COLLATE NOCASE) AND fuel_ru IS NOT NULL GROUP BY fuel_ru ORDER BY fuel_ru''',(brand,brand))
     transmissions = rows('''SELECT transmission_ru AS value,transmission_ru AS label FROM publication_candidates_localized
-      WHERE (?='' OR brand_en=?) AND transmission_ru IS NOT NULL GROUP BY transmission_ru ORDER BY transmission_ru''',(brand,brand))
+      WHERE (?='' OR brand_en=? COLLATE NOCASE) AND transmission_ru IS NOT NULL GROUP BY transmission_ru ORDER BY transmission_ru''',(brand,brand))
     drives = rows('''SELECT drive_ru AS value,drive_ru AS label FROM publication_candidates_localized
-      WHERE (?='' OR brand_en=?) AND drive_ru IS NOT NULL GROUP BY drive_ru ORDER BY drive_ru''',(brand,brand))
+      WHERE (?='' OR brand_en=? COLLATE NOCASE) AND drive_ru IS NOT NULL GROUP BY drive_ru ORDER BY drive_ru''',(brand,brand))
     bodies = rows('''SELECT body_ru AS value,body_ru AS label FROM publication_candidates_localized
-      WHERE (?='' OR brand_en=?) AND body_ru IS NOT NULL GROUP BY body_ru ORDER BY body_ru''',(brand,brand))
+      WHERE (?='' OR brand_en=? COLLATE NOCASE) AND body_ru IS NOT NULL GROUP BY body_ru ORDER BY body_ru''',(brand,brand))
     prices = rows('''SELECT price_class AS value,price_type_ru AS label,count(*) AS count
-      FROM publication_candidates_localized WHERE (?='' OR brand_en=?)
+      FROM publication_candidates_localized WHERE (?='' OR brand_en=? COLLATE NOCASE)
       GROUP BY price_class,price_type_ru ORDER BY price_class''',(brand,brand))
     inspections = rows('''SELECT CASE WHEN inspection_report_status = 'detailed_dongchedi_report' THEN 'with' ELSE 'without' END AS value,
       CASE WHEN inspection_report_status = 'detailed_dongchedi_report' THEN 'Полный отчёт Dongchedi' ELSE 'Без полного отчёта' END AS label,
-      count(*) AS count FROM publication_candidates_localized WHERE (?='' OR brand_en=?) GROUP BY value,label ORDER BY value''',(brand,brand))
+      count(*) AS count FROM publication_candidates_localized WHERE (?='' OR brand_en=? COLLATE NOCASE) GROUP BY value,label ORDER BY value''',(brand,brand))
     run = row("SELECT value FROM preparation_meta WHERE key='run'")
     meta = json.loads(run['value']) if run else {}
     scoped_ranges = row('''SELECT count(*) AS count,min(price_cny) AS priceMin,max(price_cny) AS priceMax,
       min(registration_year) AS yearMin,max(registration_year) AS yearMax FROM publication_candidates_localized
-      WHERE (?='' OR brand_en=?)''',(brand,brand))
+      WHERE (?='' OR brand_en=? COLLATE NOCASE)''',(brand,brand))
     return {'brands':brands,'models':scoped,'fuels':fuels,'transmissions':transmissions,
       'drives':drives,'bodyTypes':bodies,'priceClasses':prices,'inspectionReports':inspections,
       'ranges':scoped_ranges,
@@ -73,7 +73,7 @@ elif mode == 'list':
             if key in ('displacementMin','powerMinHp') and f[key] == 0: continue
             if key == 'displacementMax' and f[key] == 10000: continue
             if key == 'powerMaxHp' and f[key] == 5000: continue
-            where.append(column+' '+operator+' ?'); values.append(f[key])
+            where.append(column+' '+operator+' ?'+(' COLLATE NOCASE' if key == 'brand' else '')); values.append(f[key])
     if f.get('inspectionReport'):
         if f['inspectionReport']=='with': where.append("inspection_report_status='detailed_dongchedi_report'")
         elif f['inspectionReport']=='without': where.append("(inspection_report_status IS NULL OR inspection_report_status!='detailed_dongchedi_report')")

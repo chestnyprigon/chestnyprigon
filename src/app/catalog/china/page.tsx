@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CarFront, ChevronDown, Gauge, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, ArrowRight, CarFront, Gauge, Search } from "lucide-react";
 import { CatalogNavigation, CatalogDirections } from "@/components/mobile-de/CatalogNavigation";
 import { MobileDeFilterPanel } from "@/components/mobile-de/MobileDeFilterPanel";
 import { ChinaCatalogImage } from "@/components/china/ChinaCatalogImage";
 import { CatalogPrice } from "@/components/catalog/CatalogPrice";
+import { ChinaBrandModelFields, ChinaFilterForm } from "./ChinaFilterForm";
+import { convertRoundedDisplayPriceBoundToBase } from "@/lib/pricing/catalog-price-filter";
+import europeStyles from "@/components/mobile-de/MobileDeCatalog.module.css";
 import { ChinaSortControl } from "./ChinaSortControl";
 import { formatKm, getChinaCatalogFacets, getChinaCatalogPage } from "@/lib/china/catalog";
 import { formatChinaDisplayPrice, getChinaPriceRate } from "@/lib/china/display-price";
@@ -132,8 +135,8 @@ export default async function ChinaCatalogPage({ searchParams }: { searchParams:
   const preference = await readCalculationPreference(rawSearchParams);
   const priceRate = await getChinaPriceRate(preference.destination, preference.currency);
   const priceFactor = priceRate?.factor ?? null;
-  const cnyPriceMin = filters.priceMin && priceFactor ? Math.floor(filters.priceMin / priceFactor) : filters.priceMin;
-  const cnyPriceMax = filters.priceMax !== undefined && filters.priceMax !== 2_000_000_000 && priceFactor ? Math.ceil(filters.priceMax / priceFactor) : filters.priceMax;
+  const cnyPriceMin = filters.priceMin && priceFactor ? convertRoundedDisplayPriceBoundToBase(filters.priceMin, priceFactor, "min") : filters.priceMin;
+  const cnyPriceMax = filters.priceMax !== undefined && filters.priceMax !== 2_000_000_000 && priceFactor ? convertRoundedDisplayPriceBoundToBase(filters.priceMax, priceFactor, "max") : filters.priceMax;
   const catalogFilters = {
     ...filters,
     priceMin: priceFactor ? cnyPriceMin : undefined,
@@ -147,49 +150,53 @@ export default async function ChinaCatalogPage({ searchParams }: { searchParams:
     ? { items: [], total: 0, page: 1, pageSize: 24, facets: await getChinaCatalogFacets(filters.brand) }
     : await getChinaCatalogPage(catalogFilters);
   const totalPages = Math.max(1, Math.ceil(result.total / result.pageSize));
-  const selectedBrand = result.facets.brands.find((item) => item.value === filters.brand?.toLowerCase());
+  const resetHref = `/catalog/china?destination=${preference.destination}&currency=${preference.currency}`;
 
-  return <main className={styles.page}>
+  return <main className={europeStyles.page}>
     <CatalogNavigation active="china" />
-    <section className="catalog-intro">
-      <div><Link href="/">← На главную</Link><p className="premium-kicker"><span />Каталог Китая</p><h1>Авто из Китая<br />под ключ</h1><p>Фотографии, комплектации и предварительный расчёт доставки до Минска или Москвы.</p></div>
-      <div className="catalog-intro-stat"><strong>{result.total.toLocaleString("ru-RU")} авто</strong><span>в каталоге</span><small>Наличие и стоимость автомобиля уточняются перед покупкой.</small></div>
+    <section className={europeStyles.europeIntro}>
+      <div className={europeStyles.europeIntroCopy}>
+        <Link href="/"><ArrowLeft size={16} />На главную</Link>
+        <p className={europeStyles.europeIntroKicker}><span />Каталог автомобилей из Китая</p>
+        <h1>Автомобили<br />из Китая</h1>
+        <p>Фотографии, комплектации и предварительный расчёт доставки до Минска или Москвы.</p>
+      </div>
+      <div className={europeStyles.europeIntroStat}><strong>{result.facets.ranges.count.toLocaleString("ru-RU")} авто</strong><span>доступны в каталоге</span></div>
     </section>
-    <CatalogDirections active="china" />
-    <div className={styles.layout}>
+    <CatalogDirections active="china" preserveScroll />
+    <div className={europeStyles.layout}>
       <MobileDeFilterPanel>
-        <form className={styles.filters} action="/catalog/china" method="get" id="catalog-filters">
+        <ChinaFilterForm key={JSON.stringify(filters)} resetHref={resetHref}>
           <input type="hidden" name="destination" value={preference.destination} /><input type="hidden" name="currency" value={preference.currency} />
-          <div className="filter-title"><span><SlidersHorizontal size={18} />Фильтры</span><Link href="/catalog/china">Сбросить</Link></div>
-          <label className={`${styles.field} ${styles.searchField}`}><span>Марка или модель</span><div><Search size={15} /><input type="search" name="q" defaultValue={filters.query} placeholder="Например, BYD Song" maxLength={100} /></div></label>
-          <label className="filter-select"><span>Марка</span><select name="brand" defaultValue={filters.brand?.toLowerCase()}><option value="">Все марки</option>{result.facets.brands.map((item) => <option value={item.value} key={item.value}>{item.label} · {item.count?.toLocaleString("ru-RU")}</option>)}</select></label>
-          <label className="filter-select"><span>Модель / серия</span><select name="model" defaultValue={filters.model} disabled={!filters.brand}><option value="">{filters.brand ? "Все модели" : "Сначала выберите марку"}</option>{result.facets.models.map((item) => <option value={item.value} key={item.value}>{item.label} · {item.count?.toLocaleString("ru-RU")}</option>)}</select></label>
-          <div className={styles.rangeGroups}><div className={styles.rangePair}><label className={styles.field}><span>Регистрация от</span><input type="number" name="year_min" min="1900" max="2100" defaultValue={filters.registrationYearMin} /></label><label className={styles.field}><span>до</span><input type="number" name="year_max" min="1900" max="2100" defaultValue={filters.registrationYearMax} /></label></div>
-            <div className={styles.rangePair}><label className={styles.field}><span>Пробег от, км</span><input type="number" name="mileage_min" min="0" step="1000" defaultValue={filters.mileageMin} /></label><label className={styles.field}><span>до</span><input type="number" name="mileage_max" min="0" step="1000" defaultValue={filters.mileageMax} /></label></div>
-            <div className={styles.rangePair}><label className={styles.field}><span>Объём от, см³</span><input type="number" name="engine_min" min="0" max="10000" step="100" defaultValue={filters.displacementMin || ""} /></label><label className={styles.field}><span>до</span><input type="number" name="engine_max" min="0" max="10000" step="100" defaultValue={filters.displacementMax === 10000 ? "" : filters.displacementMax} /></label></div>
-            <div className={styles.rangePair}><label className={styles.field}><span>Мощность от, л. с.</span><input type="number" name="power_min" min="0" max="5000" step="10" defaultValue={filters.powerMinHp || ""} /></label><label className={styles.field}><span>до</span><input type="number" name="power_max" min="0" max="5000" step="10" defaultValue={filters.powerMaxHp === 5000 ? "" : filters.powerMaxHp} /></label></div>
-            <div className={styles.rangePair}><label className={styles.field}><span>Цена от, {preference.currency}</span><input type="number" name="price_min" min="0" step="1000" defaultValue={filters.priceMin || ""} disabled={!priceFactor} /></label><label className={styles.field}><span>до, {preference.currency}</span><input type="number" name="price_max" min="0" step="1000" max="2000000000" defaultValue={filters.priceMax === 2_000_000_000 ? "" : filters.priceMax} disabled={!priceFactor} /></label></div></div>
-          {!priceFactor ? <p className={styles.filterFootnote}>Курс временно недоступен. Цены и фильтр по цене обновятся позже.</p> : null}
-          <label className={styles.field}><span>Основная цена</span><select name="price_class" defaultValue={filters.priceClass || ""}><option value="">Все типы</option>{PRICE_CLASSES.map(([value,label]) => { const facet = result.facets.priceClasses.find((item) => item.value === value); return <option value={value} key={value}>{label}{facet?.count !== undefined ? ` · ${facet.count.toLocaleString("ru-RU")}` : ""}</option>; })}</select></label>
-          <label className={styles.field}><span>Подробный отчёт осмотра</span><select name="inspection" defaultValue={filters.inspectionReport || ""}><option value="">Неважно · {result.facets.ranges.count.toLocaleString("ru-RU")}</option>{INSPECTION_FILTERS.map(([value,label]) => { const facet = result.facets.inspectionReports.find((item) => item.value === value); return <option value={value} key={value}>{label}{facet?.count !== undefined ? ` · ${facet.count.toLocaleString("ru-RU")}` : ""}</option>; })}</select></label>
-          <div className={styles.dictionaryGrid}><label className={styles.field}><span>Тип двигателя</span><select name="fuel" defaultValue={filters.fuel}><option value="">Любой</option>{result.facets.fuels.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
-            <label className={styles.field}><span>Коробка передач</span><select name="transmission" defaultValue={filters.transmission}><option value="">Любая</option>{result.facets.transmissions.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
-            <label className={styles.field}><span>Привод</span><select name="drive" defaultValue={filters.drive}><option value="">Любой</option>{result.facets.drives.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
-            <label className={styles.field}><span>Кузов</span><select name="body_type" defaultValue={filters.bodyType}><option value="">Любой</option>{result.facets.bodyTypes.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label></div>
-          <button className={styles.submit} type="submit">Показать {result.total.toLocaleString("ru-RU")} авто <ArrowRight size={16} /></button>
+          <input type="hidden" name="sort" value={filters.sort} />
+          <label className={europeStyles.field}><span>Марка или модель</span><input type="search" name="q" defaultValue={filters.query} placeholder="Например, BYD Song" maxLength={100} /></label>
+          <ChinaBrandModelFields brands={result.facets.brands} initialBrand={result.facets.brands.find(({ value }) => value.toLowerCase() === filters.brand?.toLowerCase())?.value ?? filters.brand ?? ""} initialModel={filters.model || ""} initialModels={result.facets.models} />
+          <div className={europeStyles.rangeGroups}><div className={europeStyles.rangePair}><label className={europeStyles.field}><span>Регистрация от</span><input type="number" name="year_min" min="1900" max="2100" defaultValue={filters.registrationYearMin} /></label><label className={europeStyles.field}><span>до</span><input type="number" name="year_max" min="1900" max="2100" defaultValue={filters.registrationYearMax} /></label></div>
+            <div className={europeStyles.rangePair}><label className={europeStyles.field}><span>Пробег от, км</span><input type="number" name="mileage_min" min="0" defaultValue={filters.mileageMin} /></label><label className={europeStyles.field}><span>до</span><input type="number" name="mileage_max" min="0" defaultValue={filters.mileageMax} /></label></div>
+            <div className={europeStyles.rangePair}><label className={europeStyles.field}><span>Объём от, см³</span><input type="number" name="engine_min" min="0" max="10000" defaultValue={filters.displacementMin || ""} /></label><label className={europeStyles.field}><span>до</span><input type="number" name="engine_max" min="0" max="10000" defaultValue={filters.displacementMax === 10000 ? "" : filters.displacementMax} /></label></div>
+            <div className={europeStyles.rangePair}><label className={europeStyles.field}><span>Мощность от, л. с.</span><input type="number" name="power_min" min="0" max="5000" defaultValue={filters.powerMinHp || ""} /></label><label className={europeStyles.field}><span>до</span><input type="number" name="power_max" min="0" max="5000" defaultValue={filters.powerMaxHp === 5000 ? "" : filters.powerMaxHp} /></label></div>
+            <div className={europeStyles.rangePair}><label className={europeStyles.field}><span>Цена от, {preference.currency}</span><input type="number" name="price_min" min="0" defaultValue={filters.priceMin || ""} disabled={!priceFactor} /></label><label className={europeStyles.field}><span>до, {preference.currency}</span><input type="number" name="price_max" min="0" max="2000000000" defaultValue={filters.priceMax === 2_000_000_000 ? "" : filters.priceMax} disabled={!priceFactor} /></label></div></div>
+          {!priceFactor ? <p className={europeStyles.filterFootnote}>Курс временно недоступен. Цены и фильтр по цене обновятся позже.</p> : null}
+          <label className={europeStyles.field}><span>Основная цена</span><select name="price_class" defaultValue={filters.priceClass || ""}><option value="">Все типы</option>{PRICE_CLASSES.map(([value,label]) => { const facet = result.facets.priceClasses.find((item) => item.value === value); return <option value={value} key={value}>{label}{facet?.count !== undefined ? ` · ${facet.count.toLocaleString("ru-RU")}` : ""}</option>; })}</select></label>
+          <label className={europeStyles.field}><span>Подробный отчёт осмотра</span><select name="inspection" defaultValue={filters.inspectionReport || ""}><option value="">Неважно · {result.facets.ranges.count.toLocaleString("ru-RU")}</option>{INSPECTION_FILTERS.map(([value,label]) => { const facet = result.facets.inspectionReports.find((item) => item.value === value); return <option value={value} key={value}>{label}{facet?.count !== undefined ? ` · ${facet.count.toLocaleString("ru-RU")}` : ""}</option>; })}</select></label>
+          <div className={europeStyles.dictionaryGrid}><label className={europeStyles.field}><span>Тип двигателя</span><select name="fuel" defaultValue={filters.fuel}><option value="">Любой</option>{result.facets.fuels.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
+            <label className={europeStyles.field}><span>Коробка передач</span><select name="transmission" defaultValue={filters.transmission}><option value="">Любая</option>{result.facets.transmissions.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
+            <label className={europeStyles.field}><span>Привод</span><select name="drive" defaultValue={filters.drive}><option value="">Любой</option>{result.facets.drives.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
+            <label className={europeStyles.field}><span>Кузов</span><select name="body_type" defaultValue={filters.bodyType}><option value="">Любой</option>{result.facets.bodyTypes.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label></div>
+          <button className={europeStyles.submit} type="submit">Показать автомобили <ArrowRight size={16} /></button>
           {errors.length ? <div className={styles.message} role="alert"><strong>Проверьте фильтры</strong><p>{errors.join(" ")}</p></div> : null}
-        </form>
+        </ChinaFilterForm>
       </MobileDeFilterPanel>
-      <section className={styles.results} id="china-listings">
-        <div className={styles.resultsHeading}>
-          <div><span className={styles.eyebrow}>{selectedBrand?.label || "ВСЕ 14 МАРОК"}</span><h2>Автомобили из Китая</h2><small>{result.total.toLocaleString("ru-RU")} предложений · страница {result.page} / {totalPages}</small></div>
+      <section className={`${europeStyles.results} ${styles.listingAnchor}`} id="china-listings">
+        <div className={`${europeStyles.resultsHeading} ${styles.resultsSummary}`}>
+          <div><h2>Автомобили из Китая</h2><small>{result.total.toLocaleString("ru-RU")} предложений · страница {result.page} / {totalPages}</small></div>
           <ChinaSortControl className={styles.sortControl ?? ""} selected={filters.sort} options={SORTS} preservedParams={preservedSortParams} />
         </div>
-        {errors.length ? null : result.items.length ? <div className={styles.cards}>{result.items.map((car, index) => <CatalogCard key={car.sku_id} car={car} returnTo={queryFor(filters, filters.page, preference.destination, preference.currency)} priceFactor={priceFactor} currency={preference.currency} destination={preference.destination} eager={index < 3} />)}</div> : <div className={styles.empty}><strong>Нет автомобилей по выбранным параметрам</strong><span>Измените фильтры или сбросьте их.</span></div>}
+        {errors.length ? null : result.items.length ? <div className={europeStyles.cards}>{result.items.map((car, index) => <CatalogCard key={car.sku_id} car={car} returnTo={queryFor(filters, filters.page, preference.destination, preference.currency)} priceFactor={priceFactor} currency={preference.currency} destination={preference.destination} eager={index < 3} />)}</div> : <div className={styles.empty}><strong>Нет автомобилей по выбранным параметрам</strong><span>Измените фильтры или сбросьте их.</span></div>}
         {totalPages > 1 ? <nav className={styles.nextPage} aria-label="Страницы каталога">
-          {filters.page > 1 ? <Link href={queryFor(filters,filters.page-1,preference.destination,preference.currency)}>← Назад</Link> : <span />}
+          {filters.page > 1 ? <Link prefetch={false} href={`${queryFor(filters,filters.page-1,preference.destination,preference.currency)}#china-listings`}>← Назад</Link> : <span />}
           <span>Страница {filters.page} из {totalPages}</span>
-          {filters.page < totalPages ? <Link href={queryFor(filters,filters.page+1,preference.destination,preference.currency)}>Следующая страница <b>→</b></Link> : <span />}
+          {filters.page < totalPages ? <Link prefetch={false} href={`${queryFor(filters,filters.page+1,preference.destination,preference.currency)}#china-listings`}>Следующая страница <b>→</b></Link> : <span />}
         </nav> : null}
       </section>
     </div>

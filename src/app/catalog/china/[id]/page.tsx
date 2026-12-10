@@ -37,7 +37,7 @@ function Specs({ car }: { car: ChinaCatalogDetail }) {
 }
 
 function Options({ car }: { car: ChinaCatalogDetail }) {
-  if (!car.trim_options.length) return <p className={styles.muted}>Комплектация не указана.</p>;
+  if (!car.trim_options.length) return <p className={styles.muted}>Список опций для этого автомобиля недоступен.</p>;
   const grouped = car.trim_options.reduce((result, item) => {
     const category = item.category_ru || "Другое";
     const items = result.get(category) || [];
@@ -69,18 +69,24 @@ export default async function ChinaListingPage({ params, searchParams }: { param
   return <main className={catalogStyles.page}>
     <CatalogNavigation active="china" />
     <div className={styles.wrap}>
-      <div className={styles.back}><Link href={returnTo}>← Вернуться к результатам</Link></div>
+      <div className={styles.back}><Link href={`${returnTo}#china-listings`}>← Вернуться к результатам</Link></div>
       <div className={styles.title}><p>АВТОМОБИЛЬ ИЗ КИТАЯ</p><h1>{title}</h1>{car.trim_en ? <span>{car.trim_en}</span> : null}</div>
       <div className={styles.columns}>
+        <section className={styles.media}><ChinaGallery photos={car.photos} title={title} /></section>
+        <aside className={`dossier-price ${styles.pricePanel}`}><div className={styles.sourceRow}><span>Источник Dongchedi</span><a href={car.source_url} target="_blank" rel="noreferrer">Оригинал ↗</a></div><ChinaPriceCalculator skuId={car.sku_id} initialDestination={preference.destination} initialCurrency={preference.currency} /><ChinaInquiry car={{ sku_id: car.sku_id, registration_year: car.registration_year, mileage_km: car.mileage_km, source_url: car.source_url, price_cny: car.price_cny, price_type_ru: car.price_type_ru }} title={title} currency={preference.currency} destination={preference.destination} displayPrice={displayPrice} /></aside>
         <div className={styles.mainColumn}>
-          <section className={styles.media}><ChinaGallery photos={car.photos} title={title} /></section>
-        </div>
-        <aside className={styles.details}>
-          <section className={`dossier-price ${styles.pricePanel}`}><div className={styles.sourceRow}><span>Источник Dongchedi</span><a href={car.source_url} target="_blank" rel="noreferrer">Оригинал ↗</a></div><ChinaPriceCalculator skuId={car.sku_id} initialDestination={preference.destination} initialCurrency={preference.currency} /><ChinaInquiry car={{ sku_id: car.sku_id, registration_year: car.registration_year, mileage_km: car.mileage_km, source_url: car.source_url, price_cny: car.price_cny, price_type_ru: car.price_type_ru }} title={title} currency={preference.currency} destination={preference.destination} displayPrice={displayPrice} /></section>
+          <section className={styles.panel}><h2>Описание автомобиля</h2>
+            <p className={styles.description}>{[
+              title,
+              car.registration_year ? `первая регистрация — ${car.registration_year} г.` : null,
+              car.mileage_km != null ? `пробег — ${formatKm(car.mileage_km)}` : null,
+              car.city_ru ? `город — ${car.city_ru}` : null,
+            ].filter(Boolean).join(" · ")}</p>
+          </section>
           <section className={styles.panel}><h2>Характеристики автомобиля</h2><Specs car={car} /></section>
           <section className={styles.panel}><h2>Комплектация и опции</h2>{car.trim_en ? <p className={styles.trim}>Комплектация: <b>{car.trim_en}</b></p> : null}<Options car={car} /></section>
           <section className={styles.panel}><h2>Осмотр и состояние</h2><div className={styles.reportState}><b>{reportLabel}</b>{inspection?.has_defect_imgs_evidence || car.has_defect_imgs_evidence ? <span className={styles.finding}>Есть фото замечаний</span> : null}</div></section>
-        </aside>
+        </div>
       </div>
     </div>
   </main>;

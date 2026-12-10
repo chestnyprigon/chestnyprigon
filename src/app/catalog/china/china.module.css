@@ -40,3 +40,11 @@
 .resultsHeading{align-items:center}.resultsHeading>div>small{color:#81919d;display:block;font-size:9px;margin-top:6px}.sortControl{align-items:center;display:flex;gap:10px}.sortControl label{color:#83939f;font-size:9px;font-weight:700}.sortControl select{appearance:none;background:#050f19;border:1px solid #253b4a;border-radius:6px;color:#e1e8ec;font:inherit;font-size:10px;height:38px;max-width:220px;padding:0 11px}.sortControl select:focus-visible{outline:2px solid #e84239;outline-offset:2px}
 @media(max-width:620px){.resultsHeading{align-items:flex-start;flex-direction:column}.sortControl{justify-content:space-between;width:100%}.sortControl select{max-width:none;width:65%}}
 @media(max-width:920px){.filters{max-height:none}.field{margin-top:10px}}
+
+.listingAnchor { scroll-margin-top: 100px; }
+.resultsSummary > div > small { color: #91a0ab; display: block; font-size: 11px; margin-top: 6px; }
+@media (max-width: 620px) {
+  .resultsSummary { align-items: flex-start; }
+  .resultsSummary .sortControl { flex: 0 1 50%; align-items: stretch; flex-direction: column; gap: 5px; min-width: 0; }
+  .resultsSummary .sortControl select { width: 100%; }
+}

@@ -6,3 +6,15 @@
 .mainColumn{display:grid;gap:15px;align-content:start;min-width:0}.sourceRow{align-items:center;border-bottom:1px solid #203747;display:flex;justify-content:space-between;padding-bottom:12px}.sourceRow span{color:#79d1aa;font-size:9px;font-weight:800;letter-spacing:.07em}.sourceRow a{border:1px solid #e8423966;border-radius:99px;color:#ffaaa4;font-size:9px;padding:6px 9px;text-decoration:none}.priceTitle{font-size:26px!important;line-height:1.08!important;margin:16px 0 0!important}.pricePanel>.trim{color:#9eacb6;font-size:12px;margin:7px 0 12px}.details>.panel{background:#081522;border-radius:9px;padding:18px}.details>.pricePanel{padding:20px}.pricePanel>h2:not(.priceTitle){margin-top:0}.pricePanel :global(.china-price-calculator){margin-top:12px}
 @media(max-width:900px){.columns{grid-template-columns:1fr}.details{grid-template-columns:repeat(2,minmax(0,1fr))}.pricePanel{position:static;grid-column:1/-1}}
 @media(max-width:620px){.wrap{padding:0 16px}.title{margin-bottom:18px}.title h1{font-size:36px}.details{grid-template-columns:1fr}.pricePanel{grid-column:auto}.panel{padding:16px}.specs>div{font-size:11px;padding:9px 0}}
+
+.columns {
+  align-items: start;
+  grid-template-areas: "gallery price" "content price";
+}
+.media { grid-area: gallery; }
+.mainColumn { grid-area: content; }
+.columns > .pricePanel { grid-area: price; min-width: 0; position: static; }
+.description { color: #d9e1e5; font-size: 14px; line-height: 1.6; margin: 0; }
+@media (max-width: 900px) {
+  .columns { grid-template-areas: "gallery" "price" "content"; }
+}
