@@ -4,6 +4,7 @@ import { ArrowRight, ChevronDown, Search, SlidersHorizontal } from "lucide-react
 import { CatalogNavigation, CatalogDirections } from "@/components/mobile-de/CatalogNavigation";
 import { MobileDeFilterPanel } from "@/components/mobile-de/MobileDeFilterPanel";
 import { ChinaCatalogImage } from "@/components/china/ChinaCatalogImage";
+import { ChinaSortControl } from "./ChinaSortControl";
 import { formatCny, formatKm, getChinaCatalogFacets, getChinaCatalogPage } from "@/lib/china/catalog";
 import type { ChinaCatalogFilters, ChinaCatalogListing } from "@/lib/china/types";
 import styles from "./china.module.css";
@@ -124,7 +125,12 @@ function CatalogCard({ car, returnTo, eager = false }: { car: ChinaCatalogListin
 }
 
 export default async function ChinaCatalogPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const { filters, errors } = parseParams(await searchParams);
+  const rawSearchParams = await searchParams;
+  const { filters, errors } = parseParams(rawSearchParams);
+  const preservedSortParams = Object.entries(rawSearchParams).reduce<Array<[string, string]>>((items, [key, value]) => {
+    if (key !== "sort" && key !== "page" && typeof value === "string" && value.length > 0) items.push([key, value]);
+    return items;
+  }, []);
   const result = errors.length
     ? { items: [], total: 0, page: 1, pageSize: 24, facets: await getChinaCatalogFacets(filters.brand) }
     : await getChinaCatalogPage(filters);
@@ -156,7 +162,6 @@ export default async function ChinaCatalogPage({ searchParams }: { searchParams:
             <label className={styles.field}><span>Коробка передач</span><select name="transmission" defaultValue={filters.transmission}><option value="">Любая</option>{result.facets.transmissions.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
             <label className={styles.field}><span>Привод</span><select name="drive" defaultValue={filters.drive}><option value="">Любой</option>{result.facets.drives.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
             <label className={styles.field}><span>Кузов</span><select name="body_type" defaultValue={filters.bodyType}><option value="">Любой</option>{result.facets.bodyTypes.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label></div>
-          <label className={styles.field}><span>Сортировка</span><select name="sort" defaultValue={filters.sort}>{SORTS.map(([value,label]) => <option value={value} key={value}>{label}</option>)}</select></label>
           <button className={styles.submit} type="submit">Показать {result.total.toLocaleString("ru-RU")} авто <ArrowRight size={16} /></button>
           {errors.length ? <div className={styles.message} role="alert"><strong>Проверьте фильтры</strong><p>{errors.join(" ")}</p></div> : null}
           <p className={styles.filterFootnote}>Предзаказы и объявления с основной ценой в рассрочку в каталог не входят. Дополнительное финансирование не заменяет основную цену.</p>
@@ -165,10 +170,7 @@ export default async function ChinaCatalogPage({ searchParams }: { searchParams:
       <section className={styles.results} id="china-listings">
         <div className={styles.resultsHeading}>
           <div><span className={styles.eyebrow}>{selectedBrand?.label || "ВСЕ 14 МАРОК"}</span><h2>Автомобили из Китая</h2><small>{result.total.toLocaleString("ru-RU")} предложений · страница {result.page} / {totalPages}</small></div>
-          <form action="/catalog/china" method="get" className={styles.sortControl}>
-            {Object.entries(await searchParams).map(([key,value]) => key !== "sort" && key !== "page" && typeof value === "string" && value ? <input key={key} type="hidden" name={key} value={value} /> : null)}
-            <label htmlFor="china-sort">Сортировка</label><select id="china-sort" name="sort" defaultValue={filters.sort} onChange={(event) => event.currentTarget.form?.requestSubmit()}>{SORTS.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select>
-          </form>
+          <ChinaSortControl className={styles.sortControl ?? ""} selected={filters.sort} options={SORTS} preservedParams={preservedSortParams} />
         </div>
         {errors.length ? null : result.items.length ? <div className={styles.cards}>{result.items.map((car, index) => <CatalogCard key={car.sku_id} car={car} returnTo={queryFor(filters, filters.page)} eager={index < 3} />)}</div> : <div className={styles.empty}><strong>Нет автомобилей по выбранным параметрам</strong><span>Измените фильтры или сбросьте их.</span></div>}
         {totalPages > 1 ? <nav className={styles.nextPage} aria-label="Страницы каталога">
