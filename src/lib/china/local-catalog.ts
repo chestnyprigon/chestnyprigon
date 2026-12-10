@@ -93,7 +93,14 @@ elif mode == 'list':
     if items:
         placeholders=','.join('?' for _ in items)
         checked={r['sku_id']:r['source_last_checked_at'] for r in rows('SELECT sku_id,source_last_checked_at FROM prepared_cars WHERE sku_id IN ('+placeholders+')',[x['sku_id'] for x in items])}
-        for car in items: car['source_checked_at']=checked.get(car['sku_id'])
+        photo_rows=rows('SELECT sku_id,photo_url FROM prepared_photos WHERE sku_id IN ('+placeholders+') ORDER BY is_main DESC,position ASC',[x['sku_id'] for x in items])
+        photos={}
+        for photo in photo_rows:
+            urls=photos.setdefault(photo['sku_id'],[])
+            if photo['photo_url'] and photo['photo_url'] not in urls and len(urls)<5: urls.append(photo['photo_url'])
+        for car in items:
+            car['source_checked_at']=checked.get(car['sku_id'])
+            car['gallery_photo_urls']=photos.get(car['sku_id'],[])
     print(json.dumps({'items':items,'total':total,'page':f['page'],'pageSize':f['pageSize'],'facets':facets(f.get('brand',''))},ensure_ascii=False))
 elif mode == 'detail':
     sku=arg; car=row('SELECT * FROM publication_candidates_localized WHERE sku_id=?',(sku,))

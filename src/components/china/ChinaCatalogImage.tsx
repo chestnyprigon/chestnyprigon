@@ -1,10 +1,30 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { useState } from "react";
+import { CarFront } from "lucide-react";
 import styles from "./ChinaCatalogImage.module.css";
 
-export function ChinaCatalogImage({ src, alt, className, eager = false }: { src: string | null; alt: string; className?: string; eager?: boolean }) {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) return <span className={`${styles.fallback} ${className || ""}`} role="img" aria-label={alt}>Фотография временно недоступна</span>;
-  return <img className={className} src={src} alt={alt} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : "auto"} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+export function ChinaCatalogImage({ src, fallbackSrcs = [], alt, className, eager = false }: {
+  src: string | null;
+  fallbackSrcs?: string[];
+  alt: string;
+  className?: string;
+  eager?: boolean;
+}) {
+  const sources = [...new Set([src, ...fallbackSrcs].filter((url): url is string => Boolean(url)))];
+  const [attempt, setAttempt] = useState(0);
+  const current = sources[attempt];
+
+  if (!current) return <span className={`${styles.fallback} ${className || ""}`} role="img" aria-label={`${alt} — изображение недоступно`}><CarFront aria-hidden="true" /></span>;
+
+  return <img
+    className={className}
+    src={current}
+    alt={alt}
+    loading={eager ? "eager" : "lazy"}
+    fetchPriority={eager ? "high" : "auto"}
+    decoding="async"
+    referrerPolicy="no-referrer"
+    onError={() => setAttempt((index) => Math.min(index + 1, sources.length))}
+  />;
 }

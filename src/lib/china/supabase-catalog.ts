@@ -36,6 +36,7 @@ function mapListing(row: PublicListing): ChinaCatalogListing {
     displacement_cc: row.displacement_cc, power_kw: row.power_kw, power_hp: row.power_hp,
     transmission_ru: row.transmission_ru, drive_ru: row.drive_ru, seats: row.seats, body_ru: row.body_ru,
     range_km: row.range_km, city_ru: row.city_ru, car_id: row.car_id, main_photo_url: row.primary_image_url,
+    gallery_photo_urls: row.primary_image_url ? [row.primary_image_url] : [],
     photos_count: row.photos_count, inspection_report_status: row.inspection_report_status || "no_detailed_report",
     inspection_display_label: row.inspection_display_label || "Подробный отчёт осмотра не предоставлен",
     inspection_source_provider: row.inspection_source_provider || "none",
@@ -172,7 +173,23 @@ async function getSupabaseChinaListingsUncached(filters: ChinaCatalogFilters): P
   ]);
   const { data, error, count } = listingResult;
   if (error) throw new Error(`China catalogue query failed: ${error.message}`);
-  return { items: ((data || []) as unknown as PublicListing[]).map(mapListing), total: count || 0, page, pageSize: PAGE_SIZE, facets };
+  const items = ((data || []) as unknown as PublicListing[]).map(mapListing);
+  if (items.length) {
+    const imagesResult = await client.from("china_catalog_public_images")
+      .select("sku_id,position,public_url,is_primary")
+      .in("sku_id", items.map((item) => item.sku_id))
+      .order("is_primary", { ascending: false })
+      .order("position", { ascending: true });
+    if (imagesResult.error) throw new Error("China catalogue images unavailable");
+    const imageUrls = new Map<string, string[]>(items.map((item) => [item.sku_id, item.main_photo_url ? [item.main_photo_url] : []]));
+    for (const image of (imagesResult.data || []) as Pick<PublicImage, "sku_id" | "position" | "public_url" | "is_primary">[]) {
+      const urls = imageUrls.get(image.sku_id) || [];
+      if (image.public_url && !urls.includes(image.public_url) && urls.length < 5) urls.push(image.public_url);
+      imageUrls.set(image.sku_id, urls);
+    }
+    for (const item of items) item.gallery_photo_urls = imageUrls.get(item.sku_id)?.slice(0, 5) || item.gallery_photo_urls;
+  }
+  return { items, total: count || 0, page, pageSize: PAGE_SIZE, facets };
 }
 
 const getCachedSupabaseChinaListings = unstable_cache(

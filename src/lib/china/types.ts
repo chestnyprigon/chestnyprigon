@@ -52,6 +52,7 @@ export type ChinaCatalogListing = {
   city_ru: string | null;
   car_id: string | null;
   main_photo_url: string | null;
+  gallery_photo_urls: string[];
   photos_count: number;
   inspection_report_status: string;
   inspection_display_label: string;
