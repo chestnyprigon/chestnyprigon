@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { ChinaCatalogDetail } from "@/lib/china/types";
 import type { ChinaTurnkeyQuote } from "@/lib/china/turnkey-pricing";
 import styles from "./ChinaPriceCalculator.module.css";
 
@@ -11,7 +10,7 @@ function amount(value: number | null, currency: "USD" | "RUB" | "EUR" | "BYN") {
   return new Intl.NumberFormat("ru-RU", { style: "currency", currency, maximumFractionDigits: 0 }).format(value);
 }
 
-export function ChinaPriceCalculator({ car, initialDestination, initialCurrency }: { car: ChinaCatalogDetail; initialDestination: "by" | "ru"; initialCurrency: "USD" | "BYN" | "RUB" | "EUR" }) {
+export function ChinaPriceCalculator({ skuId, initialDestination, initialCurrency }: { skuId: string; initialDestination: "by" | "ru"; initialCurrency: "USD" | "BYN" | "RUB" | "EUR" }) {
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -32,7 +31,7 @@ export function ChinaPriceCalculator({ car, initialDestination, initialCurrency 
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/catalog/china/${encodeURIComponent(car.sku_id)}/price`, {
+    fetch(`/api/catalog/china/${encodeURIComponent(skuId)}/price`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ destination, currency }), signal: controller.signal,
     }).then(async (response) => {
       const payload = await response.json() as { quote?: ChinaTurnkeyQuote; error?: string };
@@ -42,7 +41,7 @@ export function ChinaPriceCalculator({ car, initialDestination, initialCurrency 
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Не удалось загрузить расчёт.");
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [car.sku_id, destination, currency]);
+  }, [skuId, destination, currency]);
 
   return <section className={styles.calculator} aria-labelledby="china-price-title">
     <header><div><span>КАТАЛОГ КИТАЯ</span><h2 id="china-price-title">Расчёт под ключ</h2></div></header>

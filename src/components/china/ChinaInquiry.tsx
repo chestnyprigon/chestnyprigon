@@ -5,7 +5,9 @@ import { ArrowRight, Check, X } from "lucide-react";
 import type { ChinaCatalogDetail } from "@/lib/china/types";
 import styles from "./ChinaInquiry.module.css";
 
-export function ChinaInquiry({ car, title, currency, destination: initialDestination, displayPrice }: { car: ChinaCatalogDetail; title: string; currency: "USD" | "BYN" | "RUB" | "EUR"; destination: "by" | "ru"; displayPrice: string }) {
+type InquiryVehicle = Pick<ChinaCatalogDetail, "sku_id" | "registration_year" | "mileage_km" | "source_url" | "price_cny" | "price_type_ru">;
+
+export function ChinaInquiry({ car, title, currency, destination: initialDestination, displayPrice }: { car: InquiryVehicle; title: string; currency: "USD" | "BYN" | "RUB" | "EUR"; destination: "by" | "ru"; displayPrice: string }) {
   const [open, setOpen] = useState(false);
   const [destination, setDestination] = useState<"BY" | "RU">(initialDestination === "ru" ? "RU" : "BY");
   const [sending, setSending] = useState(false);
