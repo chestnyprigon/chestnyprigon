@@ -111,12 +111,13 @@ function CatalogCard({ car, returnTo, eager = false }: { car: ChinaCatalogListin
       <div className={styles.cardMeta}><span>{car.brand_ru}</span>{car.city_ru ? <span>{car.city_ru}</span> : null}</div>
       <h2><Link prefetch={false} className={styles.cardTitle} href={detailHref}>{title}</Link></h2>
       <p className={styles.specs}>{[car.registration_year ? `Регистрация ${car.registration_year}` : null,formatKm(car.mileage_km),car.fuel_ru,car.power_hp ? `${car.power_hp} л. с.` : null].filter(Boolean).join(" · ")}</p>
-      <p className={styles.cardStatus} title={car.inspection_display_label}>
-        <span className={car.inspection_report_status === "detailed_dongchedi_report" ? styles.statusAvailable : styles.statusNeutral} />
-        {isFresh(car.source_checked_at) ? `Проверено ${checkedLabel(car.source_checked_at)}` : `Снимок ${checkedLabel(car.source_checked_at)}`}
-        <span aria-hidden="true">·</span>
-        {car.inspection_report_status === "detailed_dongchedi_report" ? "Полный отчёт" : "Нет полного отчёта"}
-      </p>
+      <div className={styles.statusStack}>
+        <p className={styles.cardStatus} title={car.inspection_display_label}>
+          <span className={car.inspection_report_status === "detailed_dongchedi_report" ? styles.statusAvailable : styles.statusNeutral} />
+          {car.inspection_report_status === "detailed_dongchedi_report" ? "Подробный отчёт осмотра" : "Отчёта осмотра нет"}
+        </p>
+        <small className={styles.freshness}>{isFresh(car.source_checked_at) ? `Проверено ${checkedLabel(car.source_checked_at)}` : `Снимок ${checkedLabel(car.source_checked_at)}`}</small>
+      </div>
       <div className={styles.cardFooter}><div className={styles.cardEstimate}><strong>{formatCny(car.price_cny)}</strong><small>{car.price_type_ru || "Основная цена"}</small></div><Link prefetch={false} className={styles.detailsLink} href={detailHref}>Подробнее <ArrowRight size={15} /></Link></div>
     </div>
   </article>;
