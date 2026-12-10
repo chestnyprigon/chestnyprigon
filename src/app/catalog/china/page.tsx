@@ -163,7 +163,13 @@ export default async function ChinaCatalogPage({ searchParams }: { searchParams:
         </form>
       </MobileDeFilterPanel>
       <section className={styles.results} id="china-listings">
-        <div className={styles.resultsHeading}><div><span className={styles.eyebrow}>{selectedBrand?.label || "ВСЕ 14 МАРОК"}</span><h2>Автомобили из Китая</h2></div><span>{result.total.toLocaleString("ru-RU")} предложений · страница {result.page} / {totalPages}</span></div>
+        <div className={styles.resultsHeading}>
+          <div><span className={styles.eyebrow}>{selectedBrand?.label || "ВСЕ 14 МАРОК"}</span><h2>Автомобили из Китая</h2><small>{result.total.toLocaleString("ru-RU")} предложений · страница {result.page} / {totalPages}</small></div>
+          <form action="/catalog/china" method="get" className={styles.sortControl}>
+            {Object.entries(await searchParams).map(([key,value]) => key !== "sort" && key !== "page" && typeof value === "string" && value ? <input key={key} type="hidden" name={key} value={value} /> : null)}
+            <label htmlFor="china-sort">Сортировка</label><select id="china-sort" name="sort" defaultValue={filters.sort} onChange={(event) => event.currentTarget.form?.requestSubmit()}>{SORTS.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select>
+          </form>
+        </div>
         {errors.length ? null : result.items.length ? <div className={styles.cards}>{result.items.map((car, index) => <CatalogCard key={car.sku_id} car={car} returnTo={queryFor(filters, filters.page)} eager={index < 3} />)}</div> : <div className={styles.empty}><strong>Нет автомобилей по выбранным параметрам</strong><span>Измените фильтры или сбросьте их.</span></div>}
         {totalPages > 1 ? <nav className={styles.nextPage} aria-label="Страницы каталога">
           {filters.page > 1 ? <Link href={queryFor(filters,filters.page-1)}>← Назад</Link> : <span />}
