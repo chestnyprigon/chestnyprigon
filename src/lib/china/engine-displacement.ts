@@ -5,7 +5,7 @@ export function getChinaEngineDisplacementCc(car: Pick<ChinaCatalogDetail, "disp
 
   for (const option of car.trim_options) {
     const name = option.option_name.toLowerCase();
-    if (!/(?:об[её]м|排量|displacement|capacity)/i.test(name) || !option.value_ru) continue;
+    if (!/(?:об[ъь]?[её]м|排量|displacement|capacity)/i.test(name) || !option.value_ru) continue;
     const value = Number(option.value_ru.trim().replace(",", "."));
     if (!Number.isFinite(value) || value <= 0) continue;
     if (/(?:мл|cm\s?³|cm3|\bcc\b)/i.test(name)) return { cc: Math.round(value), source: "milliliters" as const };
