@@ -8,9 +8,23 @@ import styles from "./ChinaGallery.module.css";
 export function ChinaGallery({ photos, title }: { photos: ChinaGalleryPhoto[]; title: string }) {
   const [active, setActive] = useState(0);
   const [lightbox, setLightbox] = useState(false);
+  const [failedUrls, setFailedUrls] = useState<Set<string>>(() => new Set());
+  const failedUrlsRef = useRef<Set<string>>(new Set());
   const touchStartX = useRef<number | null>(null);
   const list = photos.length ? [...photos].sort((a,b) => Number(b.is_main)-Number(a.is_main) || a.position-b.position) : [];
   const move = (delta: number) => setActive((value) => (value + delta + list.length) % list.length);
+  const handleImageError = (url: string) => {
+    if (failedUrlsRef.current.has(url)) return;
+    const nextFailed = new Set(failedUrlsRef.current);
+    nextFailed.add(url);
+    failedUrlsRef.current = nextFailed;
+    setFailedUrls(nextFailed);
+    setActive((current) => {
+      if (list[current]?.photo_url !== url) return current;
+      const nextAvailable = list.findIndex((item, index) => index !== current && !nextFailed.has(item.photo_url));
+      return nextAvailable >= 0 ? nextAvailable : current;
+    });
+  };
   const beginSwipe = (event: TouchEvent) => { touchStartX.current = event.changedTouches[0]?.clientX ?? null; };
   const endSwipe = (event: TouchEvent) => {
     const start = touchStartX.current;
@@ -33,10 +47,15 @@ export function ChinaGallery({ photos, title }: { photos: ChinaGalleryPhoto[]; t
     return () => { document.body.style.overflow=previous; window.removeEventListener("keydown",keydown); };
   },[lightbox,list.length]);
   if (!list.length) return <div className={styles.empty}>Фотографии автомобиля пока недоступны</div>;
-  const photo = (index: number, full = false) => <img src={list[index].photo_url} alt={`${title} — фото ${index+1}`} loading={full || index === active ? "eager" : "lazy"} referrerPolicy="no-referrer" />;
+  const photo = (index: number, full = false) => {
+    const item = list[index];
+    if (failedUrls.has(item.photo_url)) return <span className={styles.unavailable} role="img" aria-label={`${title} — фото недоступно`}>Фото недоступно</span>;
+    return <img src={item.photo_url} alt={`${title} — фото ${index+1}`} loading={full || index === active ? "eager" : "lazy"} referrerPolicy="no-referrer" onError={() => handleImageError(item.photo_url)} />;
+  };
+  const allImagesFailed = list.every((item) => failedUrls.has(item.photo_url));
   return <div className={styles.gallery}>
-    <div className={styles.main} onTouchStart={beginSwipe} onTouchEnd={endSwipe}>{photo(active)}<button type="button" onClick={() => setLightbox(true)} aria-label="Открыть фото на весь экран">Увеличить</button></div>
+    <div className={styles.main} onTouchStart={beginSwipe} onTouchEnd={endSwipe}>{allImagesFailed ? <span className={styles.unavailable} role="img" aria-label={`${title} — фотографии недоступны`}>Фотографии автомобиля временно недоступны</span> : photo(active)}{!allImagesFailed ? <button type="button" onClick={() => setLightbox(true)} aria-label="Открыть фото на весь экран">Увеличить</button> : null}</div>
     <div className={styles.thumbnails}>{list.map((item,index)=><button type="button" key={`${item.position}-${item.photo_url}`} aria-pressed={index===active} aria-label={`Показать фото ${index+1}`} onClick={() => setActive(index)}>{photo(index)}</button>)}</div>
-    {lightbox ? <div className={styles.lightbox} role="dialog" aria-modal="true" aria-label={`Фотографии ${title}`} onTouchStart={beginSwipe} onTouchEnd={endSwipe}><button type="button" className={styles.close} onClick={() => setLightbox(false)} aria-label="Закрыть"><X /></button>{photo(active,true)}</div> : null}
+    {lightbox && !allImagesFailed ? <div className={styles.lightbox} role="dialog" aria-modal="true" aria-label={`Фотографии ${title}`} onTouchStart={beginSwipe} onTouchEnd={endSwipe}><button type="button" className={styles.close} onClick={() => setLightbox(false)} aria-label="Закрыть"><X /></button>{photo(active,true)}</div> : null}
   </div>;
 }
