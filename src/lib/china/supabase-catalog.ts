@@ -6,6 +6,10 @@ import type { ChinaCatalogDetail, ChinaCatalogFacets, ChinaCatalogFilters, China
 import { chinaModelFacet, chinaModelName } from "./model-names";
 
 const PAGE_SIZE = 24;
+function isStatementTimeout(error: { code?: string; message?: string } | null | undefined): boolean {
+  return Boolean(error && (error.code === "57014" || /statement timeout|canceling statement/i.test(error.message || "")));
+}
+
 const LISTING_COLUMNS = [
   "sku_id","source_url","brand_id","brand_key","brand_name_en","brand_name_ru","series_id","series_name_latin","title_latin",
   "trim_profile_id","trim_name_latin","model_year","registration_year","mileage_km","price_cny","price_class","price_label_ru",
@@ -115,7 +119,7 @@ async function getSupabaseChinaFacetsUncached(brand?: string) {
     p_brand: normalizedBrand || null,
   });
   let response = await request();
-  if (response.error?.code === "57014") {
+  if (isStatementTimeout(response.error)) {
     await new Promise((resolve) => setTimeout(resolve, 120));
     response = await request();
   }
@@ -157,7 +161,7 @@ async function getSupabaseChinaListingsUncached(filters: ChinaCatalogFilters): P
   };
   const fetchListingPage = async () => {
     let result = await readListingPage();
-    if (result.error?.code === "57014") {
+    if (isStatementTimeout(result.error)) {
       await new Promise((resolve) => setTimeout(resolve, 120));
       result = await readListingPage();
     }
