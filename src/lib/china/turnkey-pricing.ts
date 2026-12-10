@@ -6,6 +6,7 @@ import { fetchNbrbChinaRates } from "@/lib/pricing/nbrb-rates";
 import { calculateRussiaTks } from "@/lib/pricing/vehicle-power-tks";
 import { EUROPE_BELARUS_PRICING_PROFILE } from "@/lib/pricing/europe-belarus";
 import type { ChinaCatalogDetail } from "./types";
+import { getChinaEngineDisplacementCc } from "./engine-displacement";
 
 const CHINA_COMMERCIAL = { deliveryToHorgosUsd: 1_650, horgosToDestinationUsd: 2_500, transferCommission: 0.02, serviceUsd: 500, svhDeclarantEur: 150 } as const;
 const BY_CLEARANCE_EUR = 40;
@@ -57,6 +58,8 @@ export async function calculateChinaBelarusQuote(car: ChinaCatalogDetail): Promi
   const commercialUsd = priceUsd + CHINA_COMMERCIAL.deliveryToHorgosUsd + CHINA_COMMERCIAL.horgosToDestinationUsd + commissionUsd + CHINA_COMMERCIAL.serviceUsd;
   const kind = fuelKind(car.fuel_ru);
   const assumptions = ["Комиссия 2% рассчитана только от цены автомобиля.", "Курс пересчёта CNY/BYN/USD/EUR — официальный курс НБРБ на указанную дату.", "Коммерческие строки взяты из тарифов заказчика и текущего профиля ЧП для СВХ/оформления/утилизационного сбора."];
+  const engineDisplacement = getChinaEngineDisplacementCc(car);
+  if (engineDisplacement?.source === "liters") assumptions.push("Объём двигателя взят из комплектации в литрах и переведён в см³ для предварительного расчёта.");
   let dutyEur: number | null = null;
   let recyclingByn: number | null = null;
   const missing: string[] = [];
@@ -67,10 +70,10 @@ export async function calculateChinaBelarusQuote(car: ChinaCatalogDetail): Promi
     missing.push("Нет года первой регистрации для определения возрастной категории пошлины.");
   } else if (!ageBand) {
     missing.push("Не удалось определить возрастную категорию автомобиля.");
-  } else if (!car.displacement_cc) {
+  } else if (!engineDisplacement) {
     missing.push("Нет объёма двигателя для расчёта пошлины.");
   } else {
-    dutyEur = customsDutyEur({ priceEur, engineCc: car.displacement_cc, ageBand, preferential: true });
+    dutyEur = customsDutyEur({ priceEur, engineCc: engineDisplacement.cc, ageBand, preferential: true });
     if (kind === "hybrid") assumptions.push("Для гибрида применена действующая в профиле ЧП формула ДВС; окончательная классификация силовой установки требует проверки документов.");
   }
   if (ageBand) recyclingByn = ageBand === "up_to_three_years"
@@ -114,6 +117,8 @@ export async function calculateChinaRussiaQuote(car: ChinaCatalogDetail): Promis
   const svhRub = CHINA_COMMERCIAL.svhDeclarantEur * cbr.EUR;
   const known = round(priceRub + commissionRub + deliveryRub + onwardDeliveryRub + serviceRub + svhRub);
   const assumptions = ["Комиссия 2% рассчитана только от цены автомобиля.", "Цена автомобиля пересчитана в RUB по курсу CNY ЦБ РФ; долларовые расходы — по курсу USD, тариф СВХ — по EUR.", "Возраст автомобиля передан в ТКС только по году первой регистрации; ТКС может отметить возраст как оценочный."];
+  const engineDisplacement = getChinaEngineDisplacementCc(car);
+  if (engineDisplacement?.source === "liters") assumptions.push("Объём двигателя взят из комплектации в литрах и переведён в см³ для предварительного расчёта.");
   const missing: string[] = [];
   const lines: ChinaTurnkeyQuote["lines"] = [
     { label: "Автомобиль", amount: round(priceRub), currency: "RUB" },
@@ -136,7 +141,7 @@ export async function calculateChinaRussiaQuote(car: ChinaCatalogDetail): Promis
       const tks = await calculateRussiaTks({ vehicle: {
         price: { amount: priceRub, currency: "RUB" },
         firstRegistration: { year: car.registration_year }, modelYear: car.registration_year,
-        engineCc: car.displacement_cc,
+        engineCc: engineDisplacement?.cc ?? null,
         powertrain: russianPowertrain(car.fuel_ru),
         power: { calculationPowerKw: electric ? powerKw * 0.45 : powerKw, basis: electric ? "electric_30min" : hybrid ? "system_combined" : "combustion_rated", confidence: "ESTIMATED", sourceRef: `dongchedi:${car.sku_id}:listing-power` },
       } });
@@ -154,7 +159,7 @@ export async function calculateChinaRussiaQuote(car: ChinaCatalogDetail): Promis
       missing.push("ТКС не вернул расчёт государственных платежей; требуется повторная проверка.");
     }
   }
-  if (!car.displacement_cc && kind !== "electric") missing.push("Нет объёма двигателя; государственная сумма ТКС может требовать уточнения по документам.");
+  if (!engineDisplacement && kind !== "electric") missing.push("Нет объёма двигателя; государственная сумма ТКС может требовать уточнения по документам.");
   return {
     destination: "RU", complete: government?.officialSubtotalRub != null && missing.length === 0, currency: "RUB",
     total: government?.officialSubtotalRub != null && missing.length === 0 ? round(known + government.officialSubtotalRub) : null,

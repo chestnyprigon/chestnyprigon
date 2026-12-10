@@ -56,8 +56,8 @@ export function ChinaPriceCalculator({ skuId, initialDestination, initialCurrenc
   const total = quote?.total !== null && quote?.total !== undefined
       ? amount(quote.total, currency)
       : quote?.subtotalKnown != null ? amount(quote.subtotalKnown, currency) : "Уточняется";
-  const priceNote = quote?.missing.some((reason) => /объём двигателя/i.test(reason))
-    ? "Показана сумма рассчитанных расходов. В объявлении не указан объём двигателя, необходимый для расчёта таможенных платежей. Итоговую сумму подтвердим по документам автомобиля."
+  const priceNote = quote?.missing.some((reason) => /двигател|мощност/i.test(reason))
+    ? "Показана сумма рассчитанных расходов. В объявлении не хватает данных о двигателе для расчёта государственных платежей. Итоговую сумму подтвердим по документам автомобиля."
     : "Расчёт предварительный. Если часть платежей не указана, итоговую сумму подтвердим по документам автомобиля.";
 
   return <section className={styles.calculator} aria-label="Расчёт автомобиля под ключ">

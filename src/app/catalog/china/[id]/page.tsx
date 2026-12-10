@@ -9,6 +9,7 @@ import { ChinaPriceCalculator } from "@/components/china/ChinaPriceCalculator";
 import { formatKm, getChinaCatalogListing } from "@/lib/china/catalog";
 import { readCalculationPreference } from "@/lib/pricing/country-preference";
 import { formatChinaDisplayPrice, getChinaPriceRate } from "@/lib/china/display-price";
+import { getChinaEngineDisplacementCc } from "@/lib/china/engine-displacement";
 import type { ChinaCatalogDetail } from "@/lib/china/types";
 import styles from "./detail.module.css";
 import catalogStyles from "@/components/mobile-de/MobileDeCatalog.module.css";
@@ -27,10 +28,11 @@ const inspectionLabel: Record<string, string> = {
 };
 
 function Specs({ car }: { car: ChinaCatalogDetail }) {
+  const engineDisplacement = getChinaEngineDisplacementCc(car);
   const rows: Array<[string, unknown]> = [
     ["Первая регистрация", car.registration_year],
     ["Пробег", formatKm(car.mileage_km)],
-    ["Объём двигателя", car.displacement_cc ? `${car.displacement_cc} см³` : null],
+    ["Объём двигателя", engineDisplacement ? `${engineDisplacement.cc.toLocaleString("ru-RU")} см³` : null],
     ["Мощность", car.power_hp ? `${car.power_hp} л. с.` : car.power_kw ? `${car.power_kw} кВт` : null],
     ["Топливо", car.fuel_ru], ["Коробка передач", car.transmission_ru], ["Привод", car.drive_ru],
     ["Кузов", car.body_ru], ["Количество мест", car.seats],
