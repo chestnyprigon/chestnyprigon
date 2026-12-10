@@ -102,14 +102,14 @@ function CatalogCard({ car, returnTo, eager = false }: { car: ChinaCatalogListin
   const title = car.title_latin || car.model_name_latin || "China vehicle";
   const detailHref = `/catalog/china/${encodeURIComponent(car.sku_id)}?returnTo=${encodeURIComponent(returnTo)}`;
   return <article className={styles.card}>
-    <Link prefetch={false} href={detailHref} className={styles.cardImage} aria-label={`Открыть ${title}`}>
+    <Link prefetch={false} href={detailHref} className={`${styles.cardImage} result-car-media`} aria-label={`Открыть ${title}`}>
       <ChinaCatalogImage src={car.main_photo_url} alt={title} eager={eager} />
       <span className={styles.countryTag}>КИТАЙ</span>
       {car.photos_count > 0 ? <span className={styles.photoCount}>{car.photos_count} фото</span> : null}
     </Link>
     <div className={styles.cardBody}>
       <div className={styles.cardMeta}><span>{car.brand_ru}</span>{car.city_ru ? <span>{car.city_ru}</span> : null}</div>
-      <Link prefetch={false} className={styles.cardTitle} href={detailHref}>{title}</Link>
+      <h2><Link prefetch={false} className={styles.cardTitle} href={detailHref}>{title}</Link></h2>
       <p className={styles.specs}>{[car.registration_year ? `Регистрация ${car.registration_year}` : null,formatKm(car.mileage_km),car.fuel_ru,car.power_hp ? `${car.power_hp} л. с.` : null].filter(Boolean).join(" · ")}</p>
       <p className={styles.cardStatus} title={car.inspection_display_label}>
         <span className={car.inspection_report_status === "detailed_dongchedi_report" ? styles.statusAvailable : styles.statusNeutral} />
@@ -132,18 +132,18 @@ export default async function ChinaCatalogPage({ searchParams }: { searchParams:
 
   return <main className={styles.page}>
     <CatalogNavigation active="china" />
-    <section className={styles.hero}>
-      <div><p className={styles.eyebrow}>КАТАЛОГ АВТОМОБИЛЕЙ · КИТАЙ</p><h1>Автомобили<br />из Китая</h1><p>Объявления Dongchedi с нормализованными названиями, характеристиками и прозрачным статусом отчёта осмотра.</p></div>
-      <div className={styles.heroNote}><span>КАТАЛОГ · CHINA</span><strong>{result.total.toLocaleString("ru-RU")} автомобилей</strong><small>Цена объявления показана в юанях. Доставка, таможня и итоговая стоимость рассчитываются отдельно.</small></div>
+    <section className="catalog-intro">
+      <div><Link href="/">← На главную</Link><p className="premium-kicker"><span />Каталог Китая</p><h1>Авто из Китая<br />под ключ</h1><p>Объявления Dongchedi с подробной карточкой, опциями и предварительной стоимостью под ключ.</p></div>
+      <div className="catalog-intro-stat"><strong>{result.total.toLocaleString("ru-RU")} авто</strong><span>в каталоге</span><small>Наличие и стоимость автомобиля уточняются перед покупкой.</small></div>
     </section>
     <CatalogDirections active="china" />
     <div className={styles.layout}>
       <MobileDeFilterPanel>
         <form className={styles.filters} action="/catalog/china" method="get" id="catalog-filters">
-          <div className={styles.filterHeading}><span><SlidersHorizontal size={18} />Фильтры</span><Link href="/catalog/china">Сбросить</Link></div>
+          <div className="filter-title"><span><SlidersHorizontal size={18} />Фильтры</span><Link href="/catalog/china">Сбросить</Link></div>
           <label className={`${styles.field} ${styles.searchField}`}><span>Марка или модель</span><div><Search size={15} /><input type="search" name="q" defaultValue={filters.query} placeholder="Например, BYD Song" maxLength={100} /></div></label>
-          <label className={styles.field}><span>Марка</span><select name="brand" defaultValue={filters.brand?.toLowerCase()}><option value="">Все марки</option>{result.facets.brands.map((item) => <option value={item.value} key={item.value}>{item.label} · {item.count?.toLocaleString("ru-RU")}</option>)}</select></label>
-          <label className={styles.field}><span>Модель / серия</span><select name="model" defaultValue={filters.model} disabled={!filters.brand}><option value="">{filters.brand ? "Все модели" : "Сначала выберите марку"}</option>{result.facets.models.map((item) => <option value={item.value} key={item.value}>{item.label} · {item.count?.toLocaleString("ru-RU")}</option>)}</select></label>
+          <label className="filter-select"><span>Марка</span><select name="brand" defaultValue={filters.brand?.toLowerCase()}><option value="">Все марки</option>{result.facets.brands.map((item) => <option value={item.value} key={item.value}>{item.label} · {item.count?.toLocaleString("ru-RU")}</option>)}</select></label>
+          <label className="filter-select"><span>Модель / серия</span><select name="model" defaultValue={filters.model} disabled={!filters.brand}><option value="">{filters.brand ? "Все модели" : "Сначала выберите марку"}</option>{result.facets.models.map((item) => <option value={item.value} key={item.value}>{item.label} · {item.count?.toLocaleString("ru-RU")}</option>)}</select></label>
           <div className={styles.rangeGroups}><div className={styles.rangePair}><label className={styles.field}><span>Регистрация от</span><input type="number" name="year_min" min="1900" max="2100" defaultValue={filters.registrationYearMin} /></label><label className={styles.field}><span>до</span><input type="number" name="year_max" min="1900" max="2100" defaultValue={filters.registrationYearMax} /></label></div>
             <div className={styles.rangePair}><label className={styles.field}><span>Пробег от, км</span><input type="number" name="mileage_min" min="0" step="1000" defaultValue={filters.mileageMin} /></label><label className={styles.field}><span>до</span><input type="number" name="mileage_max" min="0" step="1000" defaultValue={filters.mileageMax} /></label></div>
             <div className={styles.rangePair}><label className={styles.field}><span>Объём от, см³</span><input type="number" name="engine_min" min="0" max="10000" step="100" defaultValue={filters.displacementMin || ""} /></label><label className={styles.field}><span>до</span><input type="number" name="engine_max" min="0" max="10000" step="100" defaultValue={filters.displacementMax === 10000 ? "" : filters.displacementMax} /></label></div>

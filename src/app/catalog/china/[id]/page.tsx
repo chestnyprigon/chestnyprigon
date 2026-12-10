@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CatalogNavigation, CatalogDirections } from "@/components/mobile-de/CatalogNavigation";
+import { CatalogNavigation } from "@/components/mobile-de/CatalogNavigation";
 import { ChinaGallery } from "@/components/china/ChinaGallery";
 import { ChinaInquiry } from "@/components/china/ChinaInquiry";
 import { ChinaPriceCalculator } from "@/components/china/ChinaPriceCalculator";
-import { formatCny, formatKm, getChinaCatalogListing } from "@/lib/china/catalog";
+import { formatKm, getChinaCatalogListing } from "@/lib/china/catalog";
 import type { ChinaCatalogDetail } from "@/lib/china/types";
 import styles from "./detail.module.css";
 import catalogStyles from "@/components/mobile-de/MobileDeCatalog.module.css";
@@ -65,13 +65,9 @@ export default async function ChinaListingPage({ params, searchParams }: { param
 
   return <main className={catalogStyles.page}>
     <CatalogNavigation active="china" />
-    <section className={catalogStyles.hero}>
-      <div><p className={catalogStyles.eyebrow}>КАТАЛОГ АВТОМОБИЛЕЙ · КИТАЙ · {car.sku_id}</p><h1>{title}</h1><p>{[car.brand_ru, car.city_ru, car.registration_year ? `регистрация ${car.registration_year}` : null, formatKm(car.mileage_km)].filter(Boolean).join(" · ")}</p></div>
-      <aside className={catalogStyles.heroNote}><span>ОСНОВНАЯ ЦЕНА ИСТОЧНИКА · CNY</span><strong>{formatCny(car.price_cny)}</strong><small>{car.price_type_ru || "Полная цена объявления"}. Не включает перевозку, пошлины и оформление.</small>{car.has_finance_offer ? <small>В объявлении также есть отдельное предложение финансирования.</small> : null}</aside>
-    </section>
-    <CatalogDirections active="china" />
     <div className={styles.wrap}>
       <div className={styles.back}><Link href={returnTo}>← Вернуться к результатам</Link><span>Данные источника обновляются отдельно; наличие и цена требуют подтверждения.</span></div>
+      <div className={styles.title}><p>АВТОМОБИЛЬ ИЗ КИТАЯ · DONGCHEDI</p><h1>{title}</h1>{car.trim_en ? <span>{car.trim_en}</span> : null}</div>
       <div className={styles.columns}>
         <section className={styles.media}><ChinaGallery photos={car.photos} title={title} /><p className={styles.mediaNote}>Фотографии предоставлены источником объявления.</p></section>
         <aside className={styles.details}>
