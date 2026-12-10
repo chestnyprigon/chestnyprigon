@@ -50,7 +50,9 @@ export function ChinaGallery({ photos, title }: { photos: ChinaGalleryPhoto[]; t
   const photo = (index: number, full = false) => {
     const item = list[index];
     if (failedUrls.has(item.photo_url)) return <span className={styles.unavailable} role="img" aria-label={`${title} — фото недоступно`}>Фото недоступно</span>;
-    return <img src={item.photo_url} alt={`${title} — фото ${index+1}`} loading={full || index === active ? "eager" : "lazy"} referrerPolicy="no-referrer" onError={() => handleImageError(item.photo_url)} />;
+    return <img src={item.photo_url} alt={`${title} — фото ${index+1}`} loading={full || index === active ? "eager" : "lazy"} referrerPolicy="no-referrer" ref={(image) => {
+      if (image?.complete && image.naturalWidth === 0) handleImageError(item.photo_url);
+    }} onError={() => handleImageError(item.photo_url)} />;
   };
   const allImagesFailed = list.every((item) => failedUrls.has(item.photo_url));
   return <div className={styles.gallery}>
