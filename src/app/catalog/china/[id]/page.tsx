@@ -61,6 +61,7 @@ export default async function ChinaListingPage({ params, searchParams }: { param
   const inspection = car.inspection;
   const reportStatus = inspection?.report_status || car.inspection_report_status;
   const reportLabel = inspectionLabel[reportStatus] || "Подробный отчёт осмотра не предоставлен";
+  const displayTags = car.tags.filter((tag) => !/оценка проверки|балл проверки|inspection score|dongchedi score/i.test(tag.translation_ru));
 
   return <main className={catalogStyles.page}>
     <CatalogNavigation active="china" />
@@ -70,7 +71,7 @@ export default async function ChinaListingPage({ params, searchParams }: { param
       <div className={styles.columns}>
         <div className={styles.mainColumn}>
           <section className={styles.media}><ChinaGallery photos={car.photos} title={title} /></section>
-          {car.tags.length ? <section className={styles.panel}><h2>Особенности объявления</h2><div className={styles.tags}>{car.tags.map((tag, index) => <span key={`${tag.category}-${index}`}>{tag.translation_ru}</span>)}</div></section> : null}
+          {displayTags.length ? <section className={styles.panel}><h2>Особенности объявления</h2><div className={styles.tags}>{displayTags.map((tag, index) => <span key={`${tag.category}-${index}`}>{tag.translation_ru}</span>)}</div></section> : null}
         </div>
         <aside className={styles.details}>
           <section className={`${styles.panel} ${styles.pricePanel}`}><div className={styles.sourceRow}><span>ИСТОЧНИК · DONGCHEDI</span><a href={car.source_url} target="_blank" rel="noreferrer">Объявление ↗</a></div><h2 className={styles.priceTitle}>{title}</h2>{car.trim_en ? <p className={styles.trim}>{car.trim_en}</p> : null}<ChinaPriceCalculator car={car} /><ChinaInquiry car={car} title={title} /></section>
