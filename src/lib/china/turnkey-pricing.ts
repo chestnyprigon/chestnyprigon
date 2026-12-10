@@ -16,17 +16,16 @@ export type ChinaTurnkeyQuote = {
   complete: boolean;
   currency: "USD" | "RUB" | "EUR" | "BYN";
   total: number | null;
-  totalRange: [number, number] | null;
   subtotalKnown: number | null;
   missing: string[];
   assumptions: string[];
   rateDate: string | null;
-  lines: Array<{ label: string; amount: number | null; currency: "USD" | "RUB" | "EUR" | "BYN"; range?: [number, number] }>;
+  lines: Array<{ label: string; amount: number | null; currency: "USD" | "RUB" | "EUR" | "BYN" }>;
   government?: Record<string, number | null>;
   governmentRules?: string;
 };
 
-export type ChinaTurnkeyDisplayQuote = Pick<ChinaTurnkeyQuote, "destination" | "complete" | "currency" | "total" | "totalRange" | "subtotalKnown" | "rateDate" | "lines">;
+export type ChinaTurnkeyDisplayQuote = Pick<ChinaTurnkeyQuote, "destination" | "complete" | "currency" | "total" | "subtotalKnown" | "rateDate" | "lines">;
 
 function requiredPrice(car: ChinaCatalogDetail) {
   if (!car.price_cny || car.price_cny <= 0) throw new Error("У объявления нет достоверной цены в юанях.");
@@ -49,10 +48,6 @@ function russianPowertrain(value: string | null): "ice" | "electric" | "hybrid_p
   return "hybrid_parallel";
 }
 
-function ageBoundaries(year: number, now: Date) {
-  return [vehicleAgeBand(`${year}-01-01`, now), vehicleAgeBand(`${year}-12-31`, now)];
-}
-
 export async function calculateChinaBelarusQuote(car: ChinaCatalogDetail): Promise<ChinaTurnkeyQuote> {
   const priceCny = requiredPrice(car);
   const rates = await fetchNbrbChinaRates();
@@ -62,45 +57,33 @@ export async function calculateChinaBelarusQuote(car: ChinaCatalogDetail): Promi
   const commercialUsd = priceUsd + CHINA_COMMERCIAL.deliveryToHorgosUsd + CHINA_COMMERCIAL.horgosToDestinationUsd + commissionUsd + CHINA_COMMERCIAL.serviceUsd;
   const kind = fuelKind(car.fuel_ru);
   const assumptions = ["Комиссия 2% рассчитана только от цены автомобиля.", "Курс пересчёта CNY/BYN/USD/EUR — официальный курс НБРБ на указанную дату.", "Коммерческие строки взяты из тарифов заказчика и текущего профиля ЧП для СВХ/оформления/утилизационного сбора."];
-  let dutyMin: number | null = null;
-  let dutyMax: number | null = null;
-  let recyclingMinByn: number | null = null;
-  let recyclingMaxByn: number | null = null;
+  let dutyEur: number | null = null;
+  let recyclingByn: number | null = null;
   const missing: string[] = [];
-  const bands = car.registration_year ? ageBoundaries(car.registration_year, new Date()) : null;
+  const ageBand = car.registration_year ? vehicleAgeBand(`${car.registration_year}-01-01`, new Date()) : null;
   if (kind === "electric") {
     missing.push("Государственный расчёт для электромобиля требует отдельного подтверждения применимого таможенного режима.");
   } else if (!car.registration_year) {
     missing.push("Нет года первой регистрации для определения возрастной категории пошлины.");
+  } else if (!ageBand) {
+    missing.push("Не удалось определить возрастную категорию автомобиля.");
   } else if (!car.displacement_cc) {
     missing.push("Нет объёма двигателя для расчёта пошлины.");
   } else {
-    const dues = bands?.map((ageBand) => ageBand ? customsDutyEur({ priceEur, engineCc: car.displacement_cc, ageBand, preferential: true }) : null) ?? [];
-    if (dues.some((value) => value === null)) missing.push("Не удалось определить возрастную категорию пошлины.");
-    else {
-      const nums = dues as number[];
-      dutyMin = Math.min(...nums);
-      dutyMax = Math.max(...nums);
-      if (kind === "hybrid") assumptions.push("Для гибрида применена действующая в профиле ЧП формула ДВС; окончательная классификация силовой установки требует проверки документов.");
-    }
+    dutyEur = customsDutyEur({ priceEur, engineCc: car.displacement_cc, ageBand, preferential: true });
+    if (kind === "hybrid") assumptions.push("Для гибрида применена действующая в профиле ЧП формула ДВС; окончательная классификация силовой установки требует проверки документов.");
   }
-  const recycling = bands?.map((ageBand) => ageBand === "up_to_three_years"
+  if (ageBand) recyclingByn = ageBand === "up_to_three_years"
     ? EUROPE_BELARUS_PRICING_PROFILE.recyclingFeeByn.upToThreeYears
-    : ageBand ? EUROPE_BELARUS_PRICING_PROFILE.recyclingFeeByn.overThreeYears : null) ?? [];
-  if (recycling.length && recycling.every((value): value is 624.92 | 1_282.02 => value !== null)) {
-    recyclingMinByn = Math.min(...recycling);
-    recyclingMaxByn = Math.max(...recycling);
-  }
+    : EUROPE_BELARUS_PRICING_PROFILE.recyclingFeeByn.overThreeYears;
   const governmentFixedEur = CHINA_COMMERCIAL.svhDeclarantEur + BY_CLEARANCE_EUR;
   const fixedUsd = governmentFixedEur * rates.eurByn / rates.usdByn;
-  const recycleLowUsd = recyclingMinByn === null ? 0 : recyclingMinByn / rates.usdByn;
-  const recycleHighUsd = recyclingMaxByn === null ? 0 : recyclingMaxByn / rates.usdByn;
-  const totalLow = dutyMin === null ? null : round(commercialUsd + fixedUsd + dutyMin * rates.eurByn / rates.usdByn + recycleLowUsd);
-  const totalHigh = dutyMax === null ? null : round(commercialUsd + fixedUsd + dutyMax * rates.eurByn / rates.usdByn + recycleHighUsd);
+  const knownDutyUsd = dutyEur === null ? 0 : dutyEur * rates.eurByn / rates.usdByn;
+  const knownRecyclingUsd = recyclingByn === null ? 0 : recyclingByn / rates.usdByn;
+  const total = dutyEur !== null && recyclingByn !== null ? round(commercialUsd + fixedUsd + knownDutyUsd + knownRecyclingUsd) : null;
   return {
-    destination: "BY", complete: missing.length === 0, currency: "USD", total: totalLow === totalHigh ? totalLow : null,
-    totalRange: totalLow !== null && totalHigh !== null ? [totalLow, totalHigh] : null,
-    subtotalKnown: round(commercialUsd + fixedUsd + recycleLowUsd), missing,
+    destination: "BY", complete: total !== null && missing.length === 0, currency: "USD", total,
+    subtotalKnown: round(commercialUsd + fixedUsd + knownDutyUsd + knownRecyclingUsd), missing,
     assumptions,
     rateDate: rates.rateDate,
     lines: [
@@ -110,11 +93,11 @@ export async function calculateChinaBelarusQuote(car: ChinaCatalogDetail): Promi
       { label: "Комиссия за перевод", amount: round(commissionUsd), currency: "USD" },
       { label: "Услуги компании", amount: CHINA_COMMERCIAL.serviceUsd, currency: "USD" },
       { label: "СВХ и декларант", amount: CHINA_COMMERCIAL.svhDeclarantEur, currency: "EUR" },
-      { label: "Таможенная пошлина", amount: dutyMin === dutyMax ? dutyMin : null, currency: "EUR", range: dutyMin !== null && dutyMax !== null && dutyMin !== dutyMax ? [dutyMin, dutyMax] : undefined },
-      { label: "Утилизационный сбор", amount: recyclingMinByn === recyclingMaxByn ? recyclingMinByn : null, currency: "BYN", range: recyclingMinByn !== null && recyclingMaxByn !== null && recyclingMinByn !== recyclingMaxByn ? [recyclingMinByn, recyclingMaxByn] : undefined },
+      { label: "Таможенная пошлина", amount: dutyEur, currency: "EUR" },
+      { label: "Утилизационный сбор", amount: recyclingByn, currency: "BYN" },
       { label: "Таможенное оформление", amount: BY_CLEARANCE_EUR, currency: "EUR" },
     ],
-    government: { dutyMinEur: dutyMin, dutyMaxEur: dutyMax, svhDeclarantEur: CHINA_COMMERCIAL.svhDeclarantEur, utilizationMinByn: recyclingMinByn, utilizationMaxByn: recyclingMaxByn, customsClearanceEur: BY_CLEARANCE_EUR, totalMinUsd: totalLow, totalMaxUsd: totalHigh },
+    government: { dutyEur, svhDeclarantEur: CHINA_COMMERCIAL.svhDeclarantEur, utilizationByn: recyclingByn, customsClearanceEur: BY_CLEARANCE_EUR, totalUsd: total },
     governmentRules: "Пошлина предварительно рассчитана по той же формуле и льготному коэффициенту 50%, что использует профиль ЧП. Утилизационный сбор взят из возрастной таблицы текущего калькулятора Европы. Подтвердить таможенную классификацию и право на льготу до сделки.",
   };
 }
@@ -175,7 +158,7 @@ export async function calculateChinaRussiaQuote(car: ChinaCatalogDetail): Promis
   return {
     destination: "RU", complete: government?.officialSubtotalRub != null && missing.length === 0, currency: "RUB",
     total: government?.officialSubtotalRub != null && missing.length === 0 ? round(known + government.officialSubtotalRub) : null,
-    totalRange: null, subtotalKnown: government?.officialSubtotalRub != null ? round(known + government.officialSubtotalRub) : known,
+    subtotalKnown: government?.officialSubtotalRub != null ? round(known + government.officialSubtotalRub) : known,
     missing, assumptions, rateDate: null, lines, government, governmentRules,
   };
 }

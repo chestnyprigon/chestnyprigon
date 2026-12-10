@@ -41,12 +41,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return targetCurrency === "BYN" ? byn : byn / rates.usdByn;
       };
       if (quote.total !== null) quote.total = targetCurrency === "BYN" ? quote.total * rates.usdByn : quote.total;
-      if (quote.totalRange) quote.totalRange = quote.totalRange.map((amount) => targetCurrency === "BYN" ? amount * rates.usdByn : amount) as [number, number];
       if (quote.subtotalKnown !== null) quote.subtotalKnown = targetCurrency === "BYN" ? quote.subtotalKnown * rates.usdByn : quote.subtotalKnown;
       quote.lines = quote.lines.map((line) => ({
         ...line,
         amount: line.amount === null ? null : toByn(line.amount, line.currency),
-        range: line.range ? [toByn(line.range[0], line.currency), toByn(line.range[1], line.currency)] : undefined,
         currency: targetCurrency,
       }));
     } else {
@@ -55,7 +53,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const rubPerTarget = targetCurrency === "RUB" ? 1 : targetCurrency === "USD" ? rates.USD : rates.EUR;
       const rate = 1 / rubPerTarget;
       if (quote.total !== null) quote.total *= rate;
-      if (quote.totalRange) quote.totalRange = quote.totalRange.map((amount) => amount * rate) as [number, number];
       if (quote.subtotalKnown !== null) quote.subtotalKnown *= rate;
       quote.lines = quote.lines.map((line) => ({ ...line, amount: line.amount === null ? null : line.amount * rate, currency: targetCurrency }));
     }
@@ -65,7 +62,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       complete: quote.complete,
       currency: quote.currency,
       total: quote.total,
-      totalRange: quote.totalRange,
       subtotalKnown: quote.subtotalKnown,
       rateDate: quote.rateDate,
       lines: quote.lines,
