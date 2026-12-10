@@ -43,6 +43,11 @@ The local candidate set contains only active, non-presale, non-installment base-
 - Public views require `published`, active, non-presale, non-financing primary price and the agreed cohort/mileage. The 24-hour source-check gate was removed per the owner’s release decision; actual `source_checked_at` values remain unchanged.
 - Production Supabase contains 28,941 published listings, 484,245 source CDN image references, 28,941 inspection summaries, 3,331 trim profiles, 557,310 trim-option rows, and 142,515 translated tags.
 - Verification found all 28,941 rows in the public listing view, 14 makes, zero rows outside the year/mileage filters, zero presale/financing-primary rows, zero Cyrillic model/title labels, and at least one primary CDN image reference per listing.
+- The first production load audit isolated intermittent SQLSTATE `57014` statement timeouts in both the initial facets RPC and exact-count listing request. A narrow retry-once path (only for `57014`) now retries each request after 120 ms; normal requests are not delayed.
+- Migration `20261210015400` adds a partial covering index for visible listings, ordered by `source_checked_at` and `sku_id`, with the default year/mileage/price predicates covered. The production count plan now uses an index-only scan (77.7 ms in the measured query, 0 heap fetches).
+- After the query/index changes, four fresh production loads each returned 24 cards with no page error boundary. The observed listing responses were HTTP 206 and facets responses HTTP 200; observed database origin times were at most 2.8 seconds in that short verification window. The one earlier 57014 per endpoint was logged before the final retry/index change.
+- Filter verification on production: BYD `3,332` listings; BYD / Destroyer 05 `122`; BYD / full Dongchedi report `617` (all 24 cards on page 1 displayed the full-report status); BYD / fixed full cash price `896`.
+- At a 390 × 844 mobile viewport, the catalogue has no horizontal overflow and presents a two-column grid (174 px per card). A Toyota Wildlander detail page loaded its CDN photos, 18 grouped option sections, and report disclosure without browser console errors.
 
 ## Environment and project issues
 
@@ -57,6 +62,7 @@ The local candidate set contains only active, non-presale, non-installment base-
 - The catalog remains an initial snapshot. Source status/price and CDN link refresh are planned after publication, per owner instruction.
 - The source CDN is used directly. Main photo URL expiry checks passed at release; some secondary photo URLs can expire before refresh.
 - The Supabase advisor still reports pre-existing Mobile.de `SECURITY DEFINER` views, exposed `SECURITY DEFINER` functions elsewhere in the project, and intermittent Data API 5xx errors. These findings predate and are outside the China-specific schema; they should be handled separately.
+- During this load audit, the project-wide advisor reported 2.73% failed Data API requests in its recent sample. The corresponding 5xx logs included 16 `/rest/v1/vehicles` requests (existing Korea catalog traffic) and two China requests that timed out before the final query retry/index change. A separate post-change run showed four successful China catalogue renders; the project-wide advisor signal remains broader than China and should continue to be monitored.
 
 ## Changes made for this audit
 
