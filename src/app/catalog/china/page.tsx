@@ -5,7 +5,9 @@ import { CatalogNavigation, CatalogDirections } from "@/components/mobile-de/Cat
 import { MobileDeFilterPanel } from "@/components/mobile-de/MobileDeFilterPanel";
 import { ChinaCatalogImage } from "@/components/china/ChinaCatalogImage";
 import { ChinaSortControl } from "./ChinaSortControl";
-import { formatCny, formatKm, getChinaCatalogFacets, getChinaCatalogPage } from "@/lib/china/catalog";
+import { formatKm, getChinaCatalogFacets, getChinaCatalogPage } from "@/lib/china/catalog";
+import { formatChinaDisplayPrice, getChinaPriceRate } from "@/lib/china/display-price";
+import { readCalculationPreference } from "@/lib/pricing/country-preference";
 import type { ChinaCatalogFilters, ChinaCatalogListing } from "@/lib/china/types";
 import styles from "./china.module.css";
 
@@ -81,7 +83,7 @@ function parseParams(params: SearchParams): { filters: PageFilters; errors: stri
   return { filters, errors };
 }
 
-function queryFor(filters: PageFilters, page: number) {
+function queryFor(filters: PageFilters, page: number, destination?: "by" | "ru", currency?: "USD" | "BYN" | "RUB" | "EUR") {
   const params = new URLSearchParams();
   const entries: Array<[string,string | number | undefined]> = [
     ["q",filters.query], ["brand",filters.brand], ["model",filters.model], ["year_min",filters.registrationYearMin], ["year_max",filters.registrationYearMax],
@@ -91,12 +93,14 @@ function queryFor(filters: PageFilters, page: number) {
   ];
   for (const [key,value] of entries) if (value !== undefined && value !== "" && !((key === "q" || key === "brand" || key === "model" || key === "fuel" || key === "transmission" || key === "drive" || key === "body_type" || key === "price_class") && value === "")) params.set(key,String(value));
   if (page > 1) params.set("page",String(page));
+  if (destination) params.set("destination", destination);
+  if (currency) params.set("currency", currency);
   return `/catalog/china?${params.toString()}`;
 }
 
-function CatalogCard({ car, returnTo, eager = false }: { car: ChinaCatalogListing; returnTo: string; eager?: boolean }) {
+function CatalogCard({ car, returnTo, eager = false, priceFactor, currency, destination }: { car: ChinaCatalogListing; returnTo: string; eager?: boolean; priceFactor: number | null; currency: "USD" | "BYN" | "RUB" | "EUR"; destination: "by" | "ru" }) {
   const title = car.title_latin || car.model_name_latin || "China vehicle";
-  const detailHref = `/catalog/china/${encodeURIComponent(car.sku_id)}?returnTo=${encodeURIComponent(returnTo)}`;
+  const detailHref = `/catalog/china/${encodeURIComponent(car.sku_id)}?destination=${destination}&currency=${currency}&returnTo=${encodeURIComponent(returnTo)}`;
   return <article className={styles.card}>
     <Link prefetch={false} href={detailHref} className={`${styles.cardImage} result-car-media`} aria-label={`Открыть ${title}`}>
       <ChinaCatalogImage src={car.main_photo_url} alt={title} eager={eager} />
@@ -113,7 +117,7 @@ function CatalogCard({ car, returnTo, eager = false }: { car: ChinaCatalogListin
         </p>
         <small className={styles.freshness}>Обновлено {checkedLabel(car.source_checked_at)}</small>
       </div>
-      <div className={styles.cardFooter}><div className={styles.cardEstimate}><strong>{formatCny(car.price_cny)}</strong><small>{car.price_type_ru || "Основная цена"}</small></div><Link prefetch={false} className={styles.detailsLink} href={detailHref}>Подробнее <ArrowRight size={15} /></Link></div>
+      <div className={styles.cardFooter}><div className={styles.cardEstimate}><strong>{formatChinaDisplayPrice(car.price_cny, priceFactor, currency)}</strong><small>{car.price_type_ru || "Основная цена"}</small></div><Link prefetch={false} className={styles.detailsLink} href={detailHref}>Подробнее <ArrowRight size={15} /></Link></div>
     </div>
   </article>;
 }
@@ -121,13 +125,23 @@ function CatalogCard({ car, returnTo, eager = false }: { car: ChinaCatalogListin
 export default async function ChinaCatalogPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const rawSearchParams = await searchParams;
   const { filters, errors } = parseParams(rawSearchParams);
+  const preference = await readCalculationPreference(rawSearchParams);
+  const priceRate = await getChinaPriceRate(preference.destination, preference.currency);
+  const priceFactor = priceRate?.factor ?? null;
+  const cnyPriceMin = filters.priceMin && priceFactor ? Math.floor(filters.priceMin / priceFactor) : filters.priceMin;
+  const cnyPriceMax = filters.priceMax !== undefined && filters.priceMax !== 2_000_000_000 && priceFactor ? Math.ceil(filters.priceMax / priceFactor) : filters.priceMax;
+  const catalogFilters = {
+    ...filters,
+    priceMin: priceFactor ? cnyPriceMin : undefined,
+    priceMax: priceFactor ? cnyPriceMax : undefined,
+  };
   const preservedSortParams = Object.entries(rawSearchParams).reduce<Array<[string, string]>>((items, [key, value]) => {
     if (key !== "sort" && key !== "page" && typeof value === "string" && value.length > 0) items.push([key, value]);
     return items;
   }, []);
   const result = errors.length
     ? { items: [], total: 0, page: 1, pageSize: 24, facets: await getChinaCatalogFacets(filters.brand) }
-    : await getChinaCatalogPage(filters);
+    : await getChinaCatalogPage(catalogFilters);
   const totalPages = Math.max(1, Math.ceil(result.total / result.pageSize));
   const selectedBrand = result.facets.brands.find((item) => item.value === filters.brand?.toLowerCase());
 
@@ -141,6 +155,7 @@ export default async function ChinaCatalogPage({ searchParams }: { searchParams:
     <div className={styles.layout}>
       <MobileDeFilterPanel>
         <form className={styles.filters} action="/catalog/china" method="get" id="catalog-filters">
+          <input type="hidden" name="destination" value={preference.destination} /><input type="hidden" name="currency" value={preference.currency} />
           <div className="filter-title"><span><SlidersHorizontal size={18} />Фильтры</span><Link href="/catalog/china">Сбросить</Link></div>
           <label className={`${styles.field} ${styles.searchField}`}><span>Марка или модель</span><div><Search size={15} /><input type="search" name="q" defaultValue={filters.query} placeholder="Например, BYD Song" maxLength={100} /></div></label>
           <label className="filter-select"><span>Марка</span><select name="brand" defaultValue={filters.brand?.toLowerCase()}><option value="">Все марки</option>{result.facets.brands.map((item) => <option value={item.value} key={item.value}>{item.label} · {item.count?.toLocaleString("ru-RU")}</option>)}</select></label>
@@ -149,7 +164,8 @@ export default async function ChinaCatalogPage({ searchParams }: { searchParams:
             <div className={styles.rangePair}><label className={styles.field}><span>Пробег от, км</span><input type="number" name="mileage_min" min="0" step="1000" defaultValue={filters.mileageMin} /></label><label className={styles.field}><span>до</span><input type="number" name="mileage_max" min="0" step="1000" defaultValue={filters.mileageMax} /></label></div>
             <div className={styles.rangePair}><label className={styles.field}><span>Объём от, см³</span><input type="number" name="engine_min" min="0" max="10000" step="100" defaultValue={filters.displacementMin || ""} /></label><label className={styles.field}><span>до</span><input type="number" name="engine_max" min="0" max="10000" step="100" defaultValue={filters.displacementMax === 10000 ? "" : filters.displacementMax} /></label></div>
             <div className={styles.rangePair}><label className={styles.field}><span>Мощность от, л. с.</span><input type="number" name="power_min" min="0" max="5000" step="10" defaultValue={filters.powerMinHp || ""} /></label><label className={styles.field}><span>до</span><input type="number" name="power_max" min="0" max="5000" step="10" defaultValue={filters.powerMaxHp === 5000 ? "" : filters.powerMaxHp} /></label></div>
-            <div className={styles.rangePair}><label className={styles.field}><span>Цена от, CNY</span><input type="number" name="price_min" min="0" step="1000" defaultValue={filters.priceMin || ""} /></label><label className={styles.field}><span>до, CNY</span><input type="number" name="price_max" min="0" step="1000" max="2000000000" defaultValue={filters.priceMax === 2000000000 ? "" : filters.priceMax} /></label></div></div>
+            <div className={styles.rangePair}><label className={styles.field}><span>Цена от, {preference.currency}</span><input type="number" name="price_min" min="0" step="1000" defaultValue={filters.priceMin || ""} disabled={!priceFactor} /></label><label className={styles.field}><span>до, {preference.currency}</span><input type="number" name="price_max" min="0" step="1000" max="2000000000" defaultValue={filters.priceMax === 2_000_000_000 ? "" : filters.priceMax} disabled={!priceFactor} /></label></div></div>
+          {!priceFactor ? <p className={styles.filterFootnote}>Курс временно недоступен. Цены и фильтр по цене обновятся позже.</p> : null}
           <label className={styles.field}><span>Основная цена</span><select name="price_class" defaultValue={filters.priceClass || ""}><option value="">Все типы</option>{PRICE_CLASSES.map(([value,label]) => { const facet = result.facets.priceClasses.find((item) => item.value === value); return <option value={value} key={value}>{label}{facet?.count !== undefined ? ` · ${facet.count.toLocaleString("ru-RU")}` : ""}</option>; })}</select></label>
           <label className={styles.field}><span>Подробный отчёт осмотра</span><select name="inspection" defaultValue={filters.inspectionReport || ""}><option value="">Неважно · {result.facets.ranges.count.toLocaleString("ru-RU")}</option>{INSPECTION_FILTERS.map(([value,label]) => { const facet = result.facets.inspectionReports.find((item) => item.value === value); return <option value={value} key={value}>{label}{facet?.count !== undefined ? ` · ${facet.count.toLocaleString("ru-RU")}` : ""}</option>; })}</select></label>
           <div className={styles.dictionaryGrid}><label className={styles.field}><span>Тип двигателя</span><select name="fuel" defaultValue={filters.fuel}><option value="">Любой</option>{result.facets.fuels.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
@@ -165,14 +181,14 @@ export default async function ChinaCatalogPage({ searchParams }: { searchParams:
           <div><span className={styles.eyebrow}>{selectedBrand?.label || "ВСЕ 14 МАРОК"}</span><h2>Автомобили из Китая</h2><small>{result.total.toLocaleString("ru-RU")} предложений · страница {result.page} / {totalPages}</small></div>
           <ChinaSortControl className={styles.sortControl ?? ""} selected={filters.sort} options={SORTS} preservedParams={preservedSortParams} />
         </div>
-        {errors.length ? null : result.items.length ? <div className={styles.cards}>{result.items.map((car, index) => <CatalogCard key={car.sku_id} car={car} returnTo={queryFor(filters, filters.page)} eager={index < 3} />)}</div> : <div className={styles.empty}><strong>Нет автомобилей по выбранным параметрам</strong><span>Измените фильтры или сбросьте их.</span></div>}
+        {errors.length ? null : result.items.length ? <div className={styles.cards}>{result.items.map((car, index) => <CatalogCard key={car.sku_id} car={car} returnTo={queryFor(filters, filters.page, preference.destination, preference.currency)} priceFactor={priceFactor} currency={preference.currency} destination={preference.destination} eager={index < 3} />)}</div> : <div className={styles.empty}><strong>Нет автомобилей по выбранным параметрам</strong><span>Измените фильтры или сбросьте их.</span></div>}
         {totalPages > 1 ? <nav className={styles.nextPage} aria-label="Страницы каталога">
-          {filters.page > 1 ? <Link href={queryFor(filters,filters.page-1)}>← Назад</Link> : <span />}
+          {filters.page > 1 ? <Link href={queryFor(filters,filters.page-1,preference.destination,preference.currency)}>← Назад</Link> : <span />}
           <span>Страница {filters.page} из {totalPages}</span>
-          {filters.page < totalPages ? <Link href={queryFor(filters,filters.page+1)}>Следующая страница <b>→</b></Link> : <span />}
+          {filters.page < totalPages ? <Link href={queryFor(filters,filters.page+1,preference.destination,preference.currency)}>Следующая страница <b>→</b></Link> : <span />}
         </nav> : null}
       </section>
     </div>
-    <footer className={styles.footer}><span>Цена указана в юанях. Доставка, таможенные платежи и итоговая стоимость рассчитываются отдельно.</span><span>Наличие и цену проверяем перед покупкой.</span></footer>
+    <footer className={styles.footer}><span>Цены показаны в выбранной валюте по официальному курсу. Итоговая стоимость зависит от доставки и оформления.</span><span>Наличие и цену проверяем перед покупкой.</span></footer>
   </main>;
 }

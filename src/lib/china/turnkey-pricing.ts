@@ -14,7 +14,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 export type ChinaTurnkeyQuote = {
   destination: "BY" | "RU";
   complete: boolean;
-  currency: "USD" | "RUB";
+  currency: "USD" | "RUB" | "EUR" | "BYN";
   total: number | null;
   totalRange: [number, number] | null;
   subtotalKnown: number | null;
@@ -104,7 +104,7 @@ export async function calculateChinaBelarusQuote(car: ChinaCatalogDetail): Promi
     assumptions,
     rateDate: rates.rateDate,
     lines: [
-      { label: "Автомобиль по цене объявления", amount: round(priceUsd), currency: "USD", note: `${priceCny.toLocaleString("ru-RU")} CNY` },
+      { label: "Автомобиль по цене объявления", amount: round(priceUsd), currency: "USD" },
       { label: "Доставка до Хоргоса с пакетом", amount: CHINA_COMMERCIAL.deliveryToHorgosUsd, currency: "USD" },
       { label: "Хоргос — Минск", amount: CHINA_COMMERCIAL.horgosToDestinationUsd, currency: "USD" },
       { label: "Комиссия за перевод · 2% от цены авто", amount: round(commissionUsd), currency: "USD" },
@@ -133,7 +133,7 @@ export async function calculateChinaRussiaQuote(car: ChinaCatalogDetail): Promis
   const assumptions = ["Комиссия 2% рассчитана только от цены автомобиля.", "Цена автомобиля пересчитана в RUB по курсу CNY ЦБ РФ; долларовые расходы — по курсу USD, тариф СВХ — по EUR.", "Возраст автомобиля передан в ТКС только по году первой регистрации; ТКС может отметить возраст как оценочный."];
   const missing: string[] = [];
   const lines: ChinaTurnkeyQuote["lines"] = [
-    { label: "Автомобиль по цене объявления", amount: round(priceRub), currency: "RUB", note: `${priceCny.toLocaleString("ru-RU")} CNY` },
+    { label: "Автомобиль по цене объявления", amount: round(priceRub), currency: "RUB" },
     { label: "Доставка до Хоргоса с пакетом", amount: round(deliveryRub), currency: "RUB", note: "$1 650" },
     { label: "Хоргос — Москва", amount: round(onwardDeliveryRub), currency: "RUB", note: "$2 500 · тот же тариф, что до Минска" },
     { label: "Комиссия за перевод · 2% от цены авто", amount: round(commissionRub), currency: "RUB" },
@@ -159,7 +159,7 @@ export async function calculateChinaRussiaQuote(car: ChinaCatalogDetail): Promis
       } });
       government = { customsValueRub: tks.customsValueRub, dutyRub: tks.dutyRub, exciseRub: tks.exciseRub, vatRub: tks.vatRub, recyclingFeeRub: tks.recyclingFeeRub, customsProcessingFeeRub: tks.customsProcessingFeeRub, officialSubtotalRub: tks.officialSubtotalRub };
       governmentRules = `${tks.engine}; правила ${tks.rulesVersion}; мощность передана как оценочная из карточки источника.`;
-      lines.push({ label: "Государственные платежи по расчёту ТКС", amount: round(tks.officialSubtotalRub), currency: "RUB", note: "Пошлина, акциз, НДС, утильсбор и таможенный сбор" });
+      lines.push({ label: "Таможенные и обязательные платежи", amount: round(tks.officialSubtotalRub), currency: "RUB", note: "Пошлина, акциз, НДС, утилизационный и таможенный сборы" });
     } catch {
       missing.push("ТКС не вернул расчёт государственных платежей; требуется повторная проверка.");
     }

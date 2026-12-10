@@ -25,9 +25,7 @@ export type NbrbChinaRates = ExchangeRates & { cnyByn: number; usdPerCny: number
 
 /** Official daily NBRB rates for CNY, USD and EUR, normalized for each currency scale. */
 export async function fetchNbrbChinaRates(signal?: AbortSignal): Promise<NbrbChinaRates> {
-  // CNY quote requests are infrequent and must not share a stale Next data-cache
-  // entry with the older USD/EUR-only pricing context.
-  const response = await fetch(NBRB_DAILY_URL, { cache: "no-store", ...(signal ? { signal } : {}) });
+  const response = await fetch(NBRB_DAILY_URL, { next: { revalidate: 3_600 }, ...(signal ? { signal } : {}) });
   if (!response.ok) throw new Error(`NBRB returned ${response.status}`);
   const rows = await response.json() as Array<{ Cur_Abbreviation?: string; Cur_OfficialRate?: number; Cur_Scale?: number; Date?: string }>;
   const perUnit = (currency: string) => {

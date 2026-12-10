@@ -6,6 +6,8 @@ import { ChinaGallery } from "@/components/china/ChinaGallery";
 import { ChinaInquiry } from "@/components/china/ChinaInquiry";
 import { ChinaPriceCalculator } from "@/components/china/ChinaPriceCalculator";
 import { formatKm, getChinaCatalogListing } from "@/lib/china/catalog";
+import { readCalculationPreference } from "@/lib/pricing/country-preference";
+import { formatChinaDisplayPrice, getChinaPriceRate } from "@/lib/china/display-price";
 import type { ChinaCatalogDetail } from "@/lib/china/types";
 import styles from "./detail.module.css";
 import catalogStyles from "@/components/mobile-de/MobileDeCatalog.module.css";
@@ -57,11 +59,25 @@ export default async function ChinaListingPage({ params, searchParams }: { param
     ? requestedReturn : "/catalog/china";
   const car = await getChinaCatalogListing(id);
   if (!car) notFound();
+  const preference = await readCalculationPreference(search);
+  const priceRate = await getChinaPriceRate(preference.destination, preference.currency);
+  const displayPrice = formatChinaDisplayPrice(car.price_cny, priceRate?.factor, preference.currency);
   const title = car.title_latin || [car.brand_en, car.model_name_latin].filter(Boolean).join(" ") || "China vehicle";
   const inspection = car.inspection;
   const reportStatus = inspection?.report_status || car.inspection_report_status;
   const reportLabel = inspectionLabel[reportStatus] || "Подробный отчёт осмотра не предоставлен";
-  const displayTags = car.tags.filter((tag) => !/оценка проверки|балл проверки|inspection score|dongchedi score/i.test(tag.translation_ru));
+  const displayTags = car.tags.flatMap((tag) => {
+    let label = tag.translation_ru;
+    if (/оценка проверки|балл проверки|inspection score|dongchedi score/i.test(label)) return [];
+    if (/\bCNY\b/i.test(label)) {
+      if (!priceRate) return [];
+      label = label.replace(/([\d,]+(?:\s[\d,]+)*(?:\.\d+)?)\s*CNY/gi, (_match, raw: string) => {
+        const amount = Number(raw.replace(/[\s,]/g, "")) * priceRate.factor;
+        return new Intl.NumberFormat("ru-RU", { style: "currency", currency: preference.currency, maximumFractionDigits: 0 }).format(amount);
+      });
+    }
+    return [{ ...tag, translation_ru: label }];
+  });
 
   return <main className={catalogStyles.page}>
     <CatalogNavigation active="china" />
@@ -74,7 +90,7 @@ export default async function ChinaListingPage({ params, searchParams }: { param
           {displayTags.length ? <section className={styles.panel}><h2>Особенности объявления</h2><div className={styles.tags}>{displayTags.map((tag, index) => <span key={`${tag.category}-${index}`}>{tag.translation_ru}</span>)}</div></section> : null}
         </div>
         <aside className={styles.details}>
-          <section className={`${styles.panel} ${styles.pricePanel}`}><div className={styles.sourceRow}><span>ИСТОЧНИК · DONGCHEDI</span><a href={car.source_url} target="_blank" rel="noreferrer">Объявление ↗</a></div><h2 className={styles.priceTitle}>{title}</h2>{car.trim_en ? <p className={styles.trim}>{car.trim_en}</p> : null}<ChinaPriceCalculator car={car} /><ChinaInquiry car={car} title={title} /></section>
+          <section className={`${styles.panel} ${styles.pricePanel}`}><div className={styles.sourceRow}><span>ИСТОЧНИК · DONGCHEDI</span><a href={car.source_url} target="_blank" rel="noreferrer">Объявление ↗</a></div><h2 className={styles.priceTitle}>{title}</h2>{car.trim_en ? <p className={styles.trim}>{car.trim_en}</p> : null}<ChinaPriceCalculator car={car} initialDestination={preference.destination} initialCurrency={preference.currency} /><ChinaInquiry car={car} title={title} currency={preference.currency} destination={preference.destination} displayPrice={displayPrice} /></section>
           <section className={styles.panel}><h2>Характеристики автомобиля</h2><Specs car={car} /></section>
           <section className={styles.panel}><h2>Комплектация и опции</h2>{car.trim_en ? <p className={styles.trim}>Комплектация: <b>{car.trim_en}</b></p> : null}<Options car={car} /></section>
           <section className={styles.panel}><h2>Осмотр и состояние</h2><div className={styles.reportState}><b>{reportLabel}</b>{inspection?.has_defect_imgs_evidence || car.has_defect_imgs_evidence ? <span className={styles.finding}>Есть фото замечаний</span> : null}</div></section>
