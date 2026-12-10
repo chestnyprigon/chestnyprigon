@@ -43,8 +43,10 @@
 
 .listingAnchor { scroll-margin-top: 100px; }
 .resultsSummary > div > small { color: #91a0ab; display: block; font-size: 11px; margin-top: 6px; }
+.turnkeyPrice{display:flex;flex-direction:column;gap:4px;min-height:48px;justify-content:center}.turnkeyPrice>span{color:#9baab4;font-size:9px;line-height:1.25}.turnkeyPrice>strong{color:#f6f7f7;font-size:clamp(15px,1.35vw,21px);letter-spacing:-.045em;line-height:1.2}.turnkeyPricePlaceholder{height:48px}
 @media (max-width: 620px) {
   .resultsSummary { align-items: flex-start; }
   .resultsSummary .sortControl { flex: 0 1 50%; align-items: stretch; flex-direction: column; gap: 5px; min-width: 0; }
   .resultsSummary .sortControl select { width: 100%; }
+  .turnkeyPrice>span{font-size:8px}.turnkeyPrice>strong{font-size:clamp(13px,4vw,18px)}
 }
