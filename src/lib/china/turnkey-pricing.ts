@@ -25,7 +25,7 @@ export type ChinaTurnkeyQuote = {
   governmentRules?: string;
 };
 
-export type ChinaTurnkeyDisplayQuote = Pick<ChinaTurnkeyQuote, "destination" | "complete" | "currency" | "total" | "subtotalKnown" | "rateDate" | "lines">;
+export type ChinaTurnkeyDisplayQuote = Pick<ChinaTurnkeyQuote, "destination" | "complete" | "currency" | "total" | "subtotalKnown" | "missing" | "rateDate" | "lines">;
 
 function requiredPrice(car: ChinaCatalogDetail) {
   if (!car.price_cny || car.price_cny <= 0) throw new Error("У объявления нет достоверной цены в юанях.");

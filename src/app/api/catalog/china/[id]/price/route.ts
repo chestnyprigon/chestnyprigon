@@ -63,6 +63,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       currency: quote.currency,
       total: quote.total,
       subtotalKnown: quote.subtotalKnown,
+      missing: quote.missing,
       rateDate: quote.rateDate,
       lines: quote.lines,
     };

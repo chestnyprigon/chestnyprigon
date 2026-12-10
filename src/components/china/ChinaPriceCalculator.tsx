@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Calculator } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { DossierDestinationSelector } from "@/components/pricing/DossierDestinationSelector";
+import { InfoTooltip } from "@/components/mobile-de/InfoTooltip";
 import type { ChinaTurnkeyDisplayQuote } from "@/lib/china/turnkey-pricing";
 import styles from "./ChinaPriceCalculator.module.css";
 
@@ -54,13 +55,16 @@ export function ChinaPriceCalculator({ skuId, initialDestination, initialCurrenc
 
   const total = quote?.total !== null && quote?.total !== undefined
       ? amount(quote.total, currency)
-      : quote?.subtotalKnown != null ? `${amount(quote.subtotalKnown, currency)} · уточняется` : "Уточняется";
+      : quote?.subtotalKnown != null ? amount(quote.subtotalKnown, currency) : "Уточняется";
+  const priceNote = quote?.missing.some((reason) => /объём двигателя/i.test(reason))
+    ? "Показана сумма рассчитанных расходов. В объявлении не указан объём двигателя, необходимый для расчёта таможенных платежей. Итоговую сумму подтвердим по документам автомобиля."
+    : "Расчёт предварительный. Если часть платежей не указана, итоговую сумму подтвердим по документам автомобиля.";
 
   return <section className={styles.calculator} aria-label="Расчёт автомобиля под ключ">
     <DossierDestinationSelector initialDestination={initialDestination} initialCurrency={initialCurrency} />
     <div className="dossier-total">
       <span>Предварительная цена под ключ</span>
-      <strong>{total}</strong>
+      <strong>{total}{quote ? <InfoTooltip label="Пояснение к предварительной цене">{priceNote}</InfoTooltip> : null}</strong>
       <small>{destination === "ru" ? "с доставкой и оформлением в России" : "с доставкой и оформлением в Беларуси"}</small>
     </div>
     <details className="dossier-calculation" open>
@@ -69,10 +73,7 @@ export function ChinaPriceCalculator({ skuId, initialDestination, initialCurrenc
         {loading ? <p><span>Загружаем расчёт</span><b>…</b></p> : null}
         {error ? <p className={styles.error} role="alert">{error}</p> : null}
         {quote?.lines.map((line, index) => <p className={line.label === "Автомобиль" ? "is-emphasis" : ""} key={`${line.label}-${index}`}><span>{line.label}</span><b>{lineAmount(line, currency)}</b></p>)}
-        {quote ? <>
-          {!quote.complete ? <p className={styles.estimateNote}><span>Итоговую сумму подтвердим по документам автомобиля</span></p> : null}
-          {quote.rateDate ? <small className="dossier-rate-note">Курс расчёта на {quote.rateDate}</small> : null}
-        </> : null}
+        {quote?.rateDate ? <small className="dossier-rate-note">Курс расчёта на {quote.rateDate}</small> : null}
       </div>
     </details>
   </section>;
