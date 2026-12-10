@@ -78,14 +78,6 @@ export default async function ChinaListingPage({ params, searchParams }: { param
         <section className={styles.media}><ChinaGallery photos={car.photos} title={title} /></section>
         <aside className={`dossier-price ${styles.pricePanel}`}><div className={styles.sourceRow}><span>Источник Dongchedi</span><a href={car.source_url} target="_blank" rel="noreferrer">Оригинал ↗</a></div><ChinaPriceCalculator skuId={car.sku_id} initialDestination={preference.destination} initialCurrency={preference.currency} /><ChinaInquiry car={{ sku_id: car.sku_id, registration_year: car.registration_year, mileage_km: car.mileage_km, source_url: car.source_url, price_cny: car.price_cny, price_type_ru: car.price_type_ru }} title={title} currency={preference.currency} destination={preference.destination} displayPrice={displayPrice} /></aside>
         <div className={styles.mainColumn}>
-          <section className={styles.panel}><h2>Описание автомобиля</h2>
-            <p className={styles.description}>{[
-              title,
-              car.registration_year ? `первая регистрация — ${car.registration_year} г.` : null,
-              car.mileage_km != null ? `пробег — ${formatKm(car.mileage_km)}` : null,
-              car.city_ru ? `город — ${car.city_ru}` : null,
-            ].filter(Boolean).join(" · ")}</p>
-          </section>
           <section className="dossier-card"><h2>Общие данные</h2><Specs car={car} /></section>
           {car.trim_options.length ? <section className="dossier-card"><h2>Комплектация и опции</h2>{car.trim_en ? <p className={styles.description}>Комплектация: <b>{car.trim_en}</b></p> : null}<Options car={car} /></section> : null}
           <section className={styles.panel}><h2>Осмотр и состояние</h2><div className={styles.reportState}><b>{reportLabel}</b>{inspection?.has_defect_imgs_evidence || car.has_defect_imgs_evidence ? <span className={styles.finding}>Есть фото замечаний</span> : null}</div></section>
