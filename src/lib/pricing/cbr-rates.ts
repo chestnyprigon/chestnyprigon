@@ -1,6 +1,6 @@
 import "server-only";
 
-export type RubExchangeRates = Record<"EUR" | "USD", number>;
+export type RubExchangeRates = Record<"CNY" | "EUR" | "USD", number>;
 
 export async function fetchCbrRates(): Promise<RubExchangeRates | null> {
   try {
@@ -13,7 +13,7 @@ export async function fetchCbrRates(): Promise<RubExchangeRates | null> {
     // The feed uses Windows-1251. Currency codes and numeric fields are ASCII.
     const xml = await response.text();
     const entries = [...xml.matchAll(/<Valute\b[^>]*>([\s\S]*?)<\/Valute>/g)].map((match) => match[1]!);
-    const read = (code: "EUR" | "USD") => {
+    const read = (code: "CNY" | "EUR" | "USD") => {
       const entry = entries.find((item) => item.includes(`<CharCode>${code}</CharCode>`));
       const nominal = Number(entry?.match(/<Nominal>(\d+)<\/Nominal>/)?.[1]);
       const amount = Number(entry?.match(/<Value>([\d,]+)<\/Value>/)?.[1]?.replace(",", "."));
@@ -21,7 +21,8 @@ export async function fetchCbrRates(): Promise<RubExchangeRates | null> {
     };
     const EUR = read("EUR");
     const USD = read("USD");
-    return Number.isFinite(EUR) && EUR > 0 && Number.isFinite(USD) && USD > 0 ? { EUR, USD } : null;
+    const CNY = read("CNY");
+    return Number.isFinite(EUR) && EUR > 0 && Number.isFinite(USD) && USD > 0 && Number.isFinite(CNY) && CNY > 0 ? { CNY, EUR, USD } : null;
   } catch {
     return null;
   }

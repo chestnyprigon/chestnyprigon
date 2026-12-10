@@ -1,0 +1,23 @@
+.calculator{border:1px solid #e5e7eb;border-radius:18px;background:#fff;padding:22px;box-shadow:0 10px 30px rgba(18,31,49,.05);margin:0 0 24px}
+.calculator>header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}
+.calculator>header span{font-size:10px;letter-spacing:.12em;font-weight:750;color:#687386}
+.calculator h2{font-size:21px;line-height:1.2;margin:5px 0 0;color:#172235}
+.calculator>header>b{font-size:16px;color:#172235;white-space:nowrap}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;background:#f2f4f7;border-radius:12px;margin-bottom:16px}
+.tabs button{border:0;background:transparent;border-radius:9px;padding:10px 12px;color:#586477;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.tabs button[aria-pressed=true]{background:#fff;color:#172235;box-shadow:0 1px 4px rgba(15,23,42,.1)}
+.total{display:grid;gap:4px;padding:17px 16px;border-radius:13px;background:#f6f8fb;margin-bottom:17px}
+.total>span,.total>small{color:#697487;font-size:12px}
+.total strong{font-size:24px;letter-spacing:-.03em;color:#172235;overflow-wrap:anywhere}
+.lines{margin:0;display:grid;gap:0}
+.lines>div{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:10px 0;border-bottom:1px solid #edf0f3}
+.lines dt{font-size:12px;line-height:1.45;color:#4a5668}
+.lines dt small{display:block;color:#7d8795;font-size:10px;margin-top:2px}
+.lines dd{font-size:12px;font-weight:700;color:#172235;text-align:right;margin:0;white-space:nowrap}
+.missing{background:#fff8e9;border:1px solid #f1dfb8;padding:12px 14px;border-radius:12px;margin-top:15px;color:#644719;font-size:12px}
+.missing ul{margin:6px 0 0;padding-left:17px;display:grid;gap:4px}
+.note,.rate,.disclaimer,.status,.error{font-size:11px;line-height:1.55;color:#717c8b;margin:11px 0 0}
+.rate{color:#536175}
+.disclaimer{border-top:1px solid #edf0f3;padding-top:12px;margin-top:15px}
+.error{color:#b42318;background:#fff2f0;border-radius:10px;padding:10px 12px}
+@media(max-width:560px){.calculator{padding:17px;border-radius:15px}.total strong{font-size:21px}.lines>div{gap:8px}.lines dd{font-size:11px}}

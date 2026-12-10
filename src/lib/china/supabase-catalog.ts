@@ -1,0 +1,158 @@
+import "server-only";
+import { createSupabasePublicServerClient } from "@/lib/supabase/public-client";
+import type { Database, Json } from "@/lib/supabase/database.types";
+import type { ChinaCatalogDetail, ChinaCatalogFacets, ChinaCatalogFilters, ChinaCatalogListing, ChinaCatalogPage } from "./types";
+import { chinaModelFacet, chinaModelName } from "./model-names";
+
+const PAGE_SIZE = 24;
+const LISTING_COLUMNS = [
+  "sku_id","source_url","brand_id","brand_key","brand_name_en","brand_name_ru","series_id","series_name_latin","title_latin",
+  "trim_profile_id","trim_name_latin","model_year","registration_year","mileage_km","price_cny","price_class","price_label_ru",
+  "has_finance_offer","fuel_ru","displacement_cc","power_kw","power_hp","transmission_ru","drive_ru","seats","body_ru","photos_count",
+  "range_km","city_ru","car_id","primary_image_url","source_checked_at","source_first_seen_at","source_last_seen_at",
+  "inspection_report_status","inspection_display_label","inspection_source_provider","inspection_report_date",
+  "has_defect_imgs_evidence","inspection_source_notice","has_reviewed_inspection_details",
+].join(",");
+
+type PublicListing = Database["public"]["Views"]["china_catalog_public_listings"]["Row"];
+type PublicImage = Database["public"]["Views"]["china_catalog_public_images"]["Row"];
+type PublicOption = Database["public"]["Views"]["china_catalog_public_trim_options"]["Row"];
+type PublicTag = Database["public"]["Views"]["china_catalog_public_tags"]["Row"];
+
+function mapListing(row: PublicListing): ChinaCatalogListing {
+  const model_name_latin = chinaModelName(row.brand_name_en, row.series_id, row.series_name_latin);
+  return {
+    sku_id: row.sku_id, source_url: row.source_url, brand_en: row.brand_name_en, brand_ru: row.brand_name_ru,
+    series_id: row.series_id, series_ru: row.series_name_latin, model_name_latin,
+    title_ru: null, title_latin: row.title_latin, trim_en: row.trim_name_latin,
+    trim_match_status: row.trim_name_latin ? "normalized" : null, registration_year: row.registration_year,
+    mileage_km: row.mileage_km, price_cny: Number(row.price_cny),
+    price_class: row.price_class === "cash_price_negotiable" ? "cash_price_negotiable" : "fixed_cash_price",
+    price_type_ru: row.price_label_ru, has_finance_offer: row.has_finance_offer, fuel_ru: row.fuel_ru,
+    displacement_cc: row.displacement_cc, power_kw: row.power_kw, power_hp: row.power_hp,
+    transmission_ru: row.transmission_ru, drive_ru: row.drive_ru, seats: row.seats, body_ru: row.body_ru,
+    range_km: row.range_km, city_ru: row.city_ru, car_id: row.car_id, main_photo_url: row.primary_image_url,
+    photos_count: row.photos_count, inspection_report_status: row.inspection_report_status || "no_detailed_report",
+    inspection_display_label: row.inspection_display_label || "Подробный отчёт осмотра не предоставлен",
+    inspection_source_provider: row.inspection_source_provider || "none",
+    has_defect_imgs_evidence: Boolean(row.has_defect_imgs_evidence),
+    source_checked_at: row.source_checked_at,
+  };
+}
+
+function filterQuery<T extends { ilike: (column: string, pattern: string) => T }>(query: T, value: string) {
+  const escaped = value.trim().replace(/[\\%_]/g, "\\$&");
+  return query.ilike("title_latin", `%${escaped}%`);
+}
+
+function applyFilters<T extends {
+  eq: (column: string, value: string | number | boolean) => T;
+  gte: (column: string, value: number) => T;
+  lte: (column: string, value: number) => T;
+  ilike: (column: string, pattern: string) => T;
+  or: (filters: string) => T;
+}>(query: T, filters: ChinaCatalogFilters) {
+  if (filters.brand) query = query.eq("brand_key", filters.brand);
+  if (filters.model) query = query.eq("series_name_latin", filters.model);
+  if (filters.registrationYearMin !== undefined) query = query.gte("registration_year", filters.registrationYearMin);
+  if (filters.registrationYearMax !== undefined) query = query.lte("registration_year", filters.registrationYearMax);
+  if (filters.mileageMin !== undefined) query = query.gte("mileage_km", filters.mileageMin);
+  if (filters.mileageMax !== undefined) query = query.lte("mileage_km", filters.mileageMax);
+  if (filters.displacementMin !== undefined && filters.displacementMin > 0) query = query.gte("displacement_cc", filters.displacementMin);
+  if (filters.displacementMax !== undefined && filters.displacementMax < 10000) query = query.lte("displacement_cc", filters.displacementMax);
+  if (filters.powerMinHp !== undefined && filters.powerMinHp > 0) query = query.gte("power_hp", filters.powerMinHp);
+  if (filters.powerMaxHp !== undefined && filters.powerMaxHp < 5000) query = query.lte("power_hp", filters.powerMaxHp);
+  if (filters.priceMin !== undefined) query = query.gte("price_cny", filters.priceMin);
+  if (filters.priceMax !== undefined) query = query.lte("price_cny", filters.priceMax);
+  if (filters.fuel) query = query.eq("fuel_ru", filters.fuel);
+  if (filters.transmission) query = query.eq("transmission_ru", filters.transmission);
+  if (filters.drive) query = query.eq("drive_ru", filters.drive);
+  if (filters.bodyType) query = query.eq("body_ru", filters.bodyType);
+  if (filters.priceClass) query = query.eq("price_class", filters.priceClass);
+  if (filters.inspectionReport === "with") query = query.eq("inspection_report_status", "detailed_dongchedi_report");
+  if (filters.inspectionReport === "without") query = query.or("inspection_report_status.is.null,inspection_report_status.neq.detailed_dongchedi_report");
+  if (filters.query) query = filterQuery(query, filters.query);
+  return query;
+}
+
+function facetPayload(value: Json, brand = ""): ChinaCatalogFacets {
+  const payload = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, Json | undefined> : {};
+  const facets = (key: string) => {
+    const list = payload[key];
+    if (!Array.isArray(list)) return [];
+    return list.flatMap((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+      const row = item as Record<string, Json | undefined>;
+      if (typeof row.value !== "string" || typeof row.label !== "string") return [];
+      return [{ value: row.value, label: row.label, ...(typeof row.count === "number" ? { count: row.count } : {}) }];
+    });
+  };
+  const ranges = payload.ranges && typeof payload.ranges === "object" && !Array.isArray(payload.ranges) ? payload.ranges as Record<string, Json | undefined> : {};
+  return {
+    brands: facets("brands"), models: facets("models").map((item) => chinaModelFacet(brand, item)), fuels: facets("fuels"), transmissions: facets("transmissions"),
+    drives: facets("drives"), bodyTypes: facets("bodyTypes"), priceClasses: facets("priceClasses"), inspectionReports: facets("inspectionReports"),
+    ranges: { count: Number(ranges.count || 0), priceMin: typeof ranges.priceMin === "number" ? ranges.priceMin : null,
+      priceMax: typeof ranges.priceMax === "number" ? ranges.priceMax : null,
+      yearMin: typeof ranges.yearMin === "number" ? ranges.yearMin : null,
+      yearMax: typeof ranges.yearMax === "number" ? ranges.yearMax : null },
+    preparedAt: null,
+  };
+}
+
+export async function getSupabaseChinaFacets(brand?: string) {
+  const { data, error } = await createSupabasePublicServerClient().rpc("get_china_catalog_facets", { p_brand: brand || null });
+  if (error) throw new Error(`China catalogue facets unavailable: ${error.message}`);
+  return facetPayload(data, brand || "");
+}
+
+export async function getSupabaseChinaListings(filters: ChinaCatalogFilters): Promise<ChinaCatalogPage> {
+  const client = createSupabasePublicServerClient();
+  const page = Math.max(1, Math.min(10_000, Math.trunc(filters.page || 1)));
+  const offset = (page - 1) * PAGE_SIZE;
+  let query = client.from("china_catalog_public_listings").select(LISTING_COLUMNS, { count: "exact" });
+  query = applyFilters(query, filters);
+  const order = filters.sort === "price-asc" ? { column: "price_cny", ascending: true }
+    : filters.sort === "price-desc" ? { column: "price_cny", ascending: false }
+      : filters.sort === "mileage-asc" ? { column: "mileage_km", ascending: true }
+        : { column: "source_checked_at", ascending: false };
+  const { data, error, count } = await query.order(order.column, { ascending: order.ascending, nullsFirst: false })
+    .order("sku_id", { ascending: true }).range(offset, offset + PAGE_SIZE - 1);
+  if (error) throw new Error(`China catalogue query failed: ${error.message}`);
+  const facets = await getSupabaseChinaFacets(filters.brand);
+  return { items: ((data || []) as unknown as PublicListing[]).map(mapListing), total: count || 0, page, pageSize: PAGE_SIZE, facets };
+}
+
+export async function getSupabaseChinaListing(skuId: string): Promise<ChinaCatalogDetail | null> {
+  const client = createSupabasePublicServerClient();
+  const { data: raw, error } = await client.from("china_catalog_public_listings")
+    .select(LISTING_COLUMNS).eq("sku_id", skuId).maybeSingle();
+  if (error) throw new Error(`China catalogue detail query failed: ${error.message}`);
+  if (!raw) return null;
+  const row = raw as unknown as PublicListing;
+  const base = mapListing(row);
+  const [imagesResult, optionsResult, tagsResult] = await Promise.all([
+    client.from("china_catalog_public_images").select("sku_id,position,public_url,is_primary,width,height")
+      .eq("sku_id", skuId).order("position", { ascending: true }),
+    row.car_id ? client.from("china_catalog_public_trim_options").select("car_id,position,category_ru,option_name_ru,value_ru")
+      .eq("car_id", row.car_id).order("position", { ascending: true }) : Promise.resolve({ data: [], error: null }),
+    client.from("china_catalog_public_tags").select("sku_id,category,label_ru,evidence_status")
+      .eq("sku_id", skuId).order("category", { ascending: true }),
+  ]);
+  for (const result of [imagesResult, optionsResult, tagsResult]) if (result.error) throw new Error("China catalogue detail data unavailable");
+  const images = (imagesResult.data || []) as PublicImage[];
+  const options = (optionsResult.data || []) as PublicOption[];
+  const tags = (tagsResult.data || []) as PublicTag[];
+  return {
+    ...base,
+    photos: images.map((image) => ({ position: image.position, photo_url: image.public_url, is_main: image.is_primary, category_ru: null })),
+    trim_options: options.map((item) => ({ category_ru: item.category_ru, option_name: item.option_name_ru, value_ru: item.value_ru })),
+    tags: tags.map((tag) => ({ translation_ru: tag.label_ru, category: tag.category, evidence_status: tag.evidence_status })),
+    inspection: row.inspection_report_status ? {
+      report_status: row.inspection_report_status, display_label_ru: row.inspection_display_label || "Отчёт осмотра",
+      source_provider: row.inspection_source_provider || "none", report_date_raw: row.inspection_report_date,
+      has_defect_imgs_evidence: Boolean(row.has_defect_imgs_evidence),
+      source_notice_ru: row.inspection_source_notice || "Статус отчёта не подтверждает отсутствие повреждений.",
+    } : null,
+    source_last_checked_at: row.source_checked_at,
+  };
+}

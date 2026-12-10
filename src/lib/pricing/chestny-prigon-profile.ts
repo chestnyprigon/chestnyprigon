@@ -87,9 +87,9 @@ function monthsBetween(registration: string | null, now: Date) {
   return Math.max(0, months);
 }
 
-type VehicleAgeBand = "up_to_three_years" | "three_to_five_years" | "over_five_years";
+export type VehicleAgeBand = "up_to_three_years" | "three_to_five_years" | "over_five_years";
 
-function vehicleAgeBand(registration: string | null, now: Date): VehicleAgeBand | null {
+export function vehicleAgeBand(registration: string | null, now: Date): VehicleAgeBand | null {
   if (!registration) return null;
   const date = new Date(`${registration.slice(0, 10)}T00:00:00Z`);
   if (Number.isNaN(date.valueOf())) return null;
@@ -115,7 +115,7 @@ function rateForDisplacement(engineCc: number, rates: Array<[number, number]>) {
   return rates.find(([limit]) => engineCc <= limit)?.[1] ?? rates.at(-1)![1];
 }
 
-function customsDutyEur({ priceEur, engineCc, ageBand, preferential }: { priceEur: number; engineCc: number | null; ageBand: VehicleAgeBand | null; preferential: boolean }) {
+export function customsDutyEur({ priceEur, engineCc, ageBand, preferential }: { priceEur: number; engineCc: number | null; ageBand: VehicleAgeBand | null; preferential: boolean }) {
   if (!engineCc || engineCc <= 0 || ageBand === null) return null;
   let dutyEur: number;
   if (ageBand === "up_to_three_years") {

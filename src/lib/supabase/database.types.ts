@@ -284,6 +284,33 @@ export type Database = {
         Row: { master_id: string; source_url: string; position: number; is_primary: boolean };
         Relationships: [];
       };
+      china_catalog_public_listings: {
+        Row: {
+          sku_id: string; source_url: string; brand_id: number; brand_key: string; brand_name_en: string; brand_name_ru: string;
+          series_id: string | null; series_name_latin: string; title_latin: string; trim_profile_id: string | null; trim_name_latin: string | null;
+          model_year: number | null; registration_year: number; mileage_km: number; price_cny: number; price_class: string;
+          price_label_ru: string; has_finance_offer: boolean; fuel_ru: string | null; displacement_cc: number | null;
+          power_kw: number | null; power_hp: number | null; transmission_ru: string | null; drive_ru: string | null;
+          seats: number | null; body_ru: string | null; range_km: number | null; city_ru: string | null; car_id: string | null;
+          primary_image_url: string | null; photos_count: number; source_checked_at: string; source_first_seen_at: string | null;
+          source_last_seen_at: string | null; inspection_report_status: string | null; inspection_display_label: string | null;
+          inspection_source_provider: string | null; inspection_report_date: string | null; has_defect_imgs_evidence: boolean | null;
+          inspection_source_notice: string | null; has_reviewed_inspection_details: boolean;
+        };
+        Relationships: [];
+      };
+      china_catalog_public_images: {
+        Row: { sku_id: string; position: number; public_url: string; is_primary: boolean; width: number | null; height: number | null };
+        Relationships: [];
+      };
+      china_catalog_public_trim_options: {
+        Row: { car_id: string; position: number; category_ru: string; option_name_ru: string; value_ru: string | null };
+        Relationships: [];
+      };
+      china_catalog_public_tags: {
+        Row: { sku_id: string; category: string; label_ru: string; evidence_status: string };
+        Relationships: [];
+      };
     };
     Functions: {
       get_catalog_filter_options: {
@@ -292,6 +319,10 @@ export type Database = {
       };
       get_mobile_de_catalog_facets: {
         Args: { p_make?: string | null };
+        Returns: Json;
+      };
+      get_china_catalog_facets: {
+        Args: { p_brand?: string | null };
         Returns: Json;
       };
     };
