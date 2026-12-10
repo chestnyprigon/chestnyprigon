@@ -107,18 +107,27 @@ function facetPayload(value: Json, brand = ""): ChinaCatalogFacets {
 
 export async function getSupabaseChinaFacets(brand?: string) {
   const normalizedBrand = brand?.toLowerCase();
+  // A single Postgres statement_timeout can happen while other catalogue
+  // requests are being served. Retry only that transient error once so it
+  // cannot turn the whole Server Component render into an error page.
+  const request = () => createSupabasePublicServerClient().rpc("get_china_catalog_facets", {
+    p_brand: normalizedBrand || null,
+  });
+  let response = await request();
+  if (response.error?.code === "57014") {
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    response = await request();
+  }
+  if (response.error) throw new Error(`China catalogue facets unavailable: ${response.error.message}`);
+
   if (!brand) {
     // The model selector is disabled until a make is chosen. Avoid building and
     // transferring hundreds of irrelevant model options on the initial page.
-    const { data, error } = await createSupabasePublicServerClient().rpc("get_china_catalog_facets", { p_brand: null });
-    if (error) throw new Error(`China catalogue facets unavailable: ${error.message}`);
-    const result = facetPayload(data, "");
+    const result = facetPayload(response.data, "");
     result.models = [];
     return result;
   }
-  const { data, error } = await createSupabasePublicServerClient().rpc("get_china_catalog_facets", { p_brand: normalizedBrand || null });
-  if (error) throw new Error(`China catalogue facets unavailable: ${error.message}`);
-  return facetPayload(data, normalizedBrand || "");
+  return facetPayload(response.data, normalizedBrand || "");
 }
 
 export async function getSupabaseChinaListings(filters: ChinaCatalogFilters): Promise<ChinaCatalogPage> {
