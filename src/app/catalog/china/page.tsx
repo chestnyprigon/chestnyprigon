@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, ChevronDown, Search, SlidersHorizontal } from "lucide-react";
 import { CatalogNavigation, CatalogDirections } from "@/components/mobile-de/CatalogNavigation";
 import { MobileDeFilterPanel } from "@/components/mobile-de/MobileDeFilterPanel";
 import { ChinaCatalogImage } from "@/components/china/ChinaCatalogImage";

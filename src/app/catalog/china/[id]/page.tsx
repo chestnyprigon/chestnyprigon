@@ -69,14 +69,17 @@ export default async function ChinaListingPage({ params, searchParams }: { param
       <div className={styles.back}><Link href={returnTo}>← Вернуться к результатам</Link><span>Данные источника обновляются отдельно; наличие и цена требуют подтверждения.</span></div>
       <div className={styles.title}><p>АВТОМОБИЛЬ ИЗ КИТАЯ · DONGCHEDI</p><h1>{title}</h1>{car.trim_en ? <span>{car.trim_en}</span> : null}</div>
       <div className={styles.columns}>
-        <section className={styles.media}><ChinaGallery photos={car.photos} title={title} /><p className={styles.mediaNote}>Фотографии предоставлены источником объявления.</p></section>
+        <div className={styles.mainColumn}>
+          <section className={styles.media}><ChinaGallery photos={car.photos} title={title} /><p className={styles.mediaNote}>Фотографии предоставлены источником объявления.</p></section>
+          {car.tags.length ? <section className={styles.panel}><h2>Метки объявления</h2><div className={styles.tags}>{car.tags.map((tag, index) => <span key={`${tag.category}-${index}`}>{tag.translation_ru}</span>)}</div><p className={styles.muted}>Это формулировки источника или продавца, а не независимое подтверждение характеристик.</p></section> : null}
+        </div>
         <aside className={styles.details}>
-          <section className={styles.panel}><ChinaPriceCalculator car={car} /><h2>Характеристики автомобиля</h2><Specs car={car} /><ChinaInquiry car={car} title={title} /></section>
+          <section className={`${styles.panel} ${styles.pricePanel}`}><div className={styles.sourceRow}><span>ИСТОЧНИК · DONGCHEDI</span><a href={car.source_url} target="_blank" rel="noreferrer">Объявление ↗</a></div><h2 className={styles.priceTitle}>{title}</h2>{car.trim_en ? <p className={styles.trim}>{car.trim_en}</p> : null}<ChinaPriceCalculator car={car} /><ChinaInquiry car={car} title={title} /></section>
+          <section className={styles.panel}><h2>Характеристики автомобиля</h2><Specs car={car} /></section>
           <section className={styles.panel}><h2>Комплектация и опции</h2><p className={styles.note}>Здесь показаны справочные заводские характеристики сопоставленной комплектации. Они не подтверждают наличие каждой опции на конкретном подержанном автомобиле.</p>{car.trim_en ? <p className={styles.trim}>Комплектация источника: <b>{car.trim_en}</b>{car.trim_match_status ? <small> · сопоставление: {car.trim_match_status}</small> : null}</p> : null}<Options car={car} /></section>
           <section className={styles.panel}><h2>Осмотр и состояние</h2><div className={styles.reportState}><b>{reportLabel}</b>{inspection?.source_provider && inspection.source_provider !== "none" ? <span>Источник отчёта: {inspection.source_provider}</span> : null}{inspection?.report_date_raw ? <span>Дата отчёта: {inspection.report_date_raw}</span> : null}{inspection?.has_defect_imgs_evidence || car.has_defect_imgs_evidence ? <span className={styles.finding}>Источник содержит отдельные фото замечаний</span> : null}</div><p className={styles.note}>{inspection?.source_notice_ru || "Отсутствие подробного отчёта не означает, что автомобиль не имеет повреждений. Данные осмотра источника не являются независимой оценкой."}</p></section>
         </aside>
       </div>
-      {car.tags.length ? <section className={styles.panel}><h2>Метки объявления</h2><div className={styles.tags}>{car.tags.map((tag, index) => <span key={`${tag.category}-${index}`}>{tag.translation_ru}</span>)}</div><p className={styles.muted}>Это формулировки источника или продавца, а не независимое подтверждение характеристик.</p></section> : null}
       <footer className={styles.source}><span>Источник: Dongchedi · ID {car.sku_id}{checkedAt ? ` · проверено ${new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(checkedAt))} UTC` : ""}</span><a href={car.source_url} target="_blank" rel="noreferrer">Открыть объявление у источника ↗</a></footer>
     </div>
   </main>;
