@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ChevronDown, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, CarFront, ChevronDown, Gauge, Search, SlidersHorizontal } from "lucide-react";
 import { CatalogNavigation, CatalogDirections } from "@/components/mobile-de/CatalogNavigation";
 import { MobileDeFilterPanel } from "@/components/mobile-de/MobileDeFilterPanel";
 import { ChinaCatalogImage } from "@/components/china/ChinaCatalogImage";
+import { CatalogPrice } from "@/components/catalog/CatalogPrice";
 import { ChinaSortControl } from "./ChinaSortControl";
 import { formatKm, getChinaCatalogFacets, getChinaCatalogPage } from "@/lib/china/catalog";
 import { formatChinaDisplayPrice, getChinaPriceRate } from "@/lib/china/display-price";
@@ -23,12 +24,6 @@ type PageFilters = ChinaCatalogFilters & { page: number };
 const SORTS = [["newest","Сначала недавно проверенные"],["price-asc","Сначала дешевле"],["price-desc","Сначала дороже"],["mileage-asc","Сначала с меньшим пробегом"]] as const;
 const PRICE_CLASSES = [["fixed_cash_price","Фиксированная полная цена"],["cash_price_negotiable","Цена обсуждается"]] as const;
 const INSPECTION_FILTERS = [["with","С полным отчётом Dongchedi"],["without","Без полного отчёта"]] as const;
-const checkedLabel = (value?: string | null) => {
-  if (!value) return "Дата обновления не указана";
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? value : new Intl.DateTimeFormat("ru-RU",{day:"2-digit",month:"short",timeZone:"UTC"}).format(date);
-};
-
 function parseParams(params: SearchParams): { filters: PageFilters; errors: string[] } {
   const errors: string[] = [];
   const read = (key: string) => {
@@ -101,23 +96,34 @@ function queryFor(filters: PageFilters, page: number, destination?: "by" | "ru",
 function CatalogCard({ car, returnTo, eager = false, priceFactor, currency, destination }: { car: ChinaCatalogListing; returnTo: string; eager?: boolean; priceFactor: number | null; currency: "USD" | "BYN" | "RUB" | "EUR"; destination: "by" | "ru" }) {
   const title = car.title_latin || car.model_name_latin || "China vehicle";
   const detailHref = `/catalog/china/${encodeURIComponent(car.sku_id)}?destination=${destination}&currency=${currency}&returnTo=${encodeURIComponent(returnTo)}`;
-  return <article className={styles.card}>
+  const engine = car.displacement_cc ? `${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }).format(car.displacement_cc / 1000)} л` : null;
+  const power = car.power_hp ? `${car.power_hp} л. с.` : car.power_kw ? `${car.power_kw} кВт` : null;
+  const price = formatChinaDisplayPrice(car.price_cny, priceFactor, currency);
+  const priceInfo = "Цена предварительная. Итоговый расчёт уточнит менеджер.";
+  return <article className={`${styles.card} result-car`}>
     <Link prefetch={false} href={detailHref} className={`${styles.cardImage} result-car-media`} aria-label={`Открыть ${title}`}>
       <ChinaCatalogImage src={car.main_photo_url} alt={title} eager={eager} />
       <span className={styles.countryTag}>КИТАЙ</span>
     </Link>
-    <div className={styles.cardBody}>
-      <div className={styles.cardMeta}><span>{car.brand_ru}</span>{car.city_ru ? <span>{car.city_ru}</span> : null}</div>
+    <div className="result-car-body">
+      <div className={styles.cardMeta}>{car.brand_en || car.brand_ru}{car.city_ru ? ` · ${car.city_ru}` : ""}</div>
       <h2><Link prefetch={false} className={styles.cardTitle} href={detailHref}>{title}</Link></h2>
-      <p className={styles.specs}>{[car.registration_year ? `Регистрация ${car.registration_year}` : null,formatKm(car.mileage_km),car.fuel_ru,car.power_hp ? `${car.power_hp} л. с.` : null].filter(Boolean).join(" · ")}</p>
-      <div className={styles.statusStack}>
-        <p className={styles.cardStatus} title={car.inspection_display_label}>
-          <span className={car.inspection_report_status === "detailed_dongchedi_report" ? styles.statusAvailable : styles.statusNeutral} />
-          {car.inspection_report_status === "detailed_dongchedi_report" ? "Подробный отчёт осмотра" : "Отчёта осмотра нет"}
-        </p>
-        <small className={styles.freshness}>Обновлено {checkedLabel(car.source_checked_at)}</small>
+      {car.trim_en ? <h3 className={styles.cardTrim}>{car.trim_en}</h3> : null}
+      <div className="result-specs">
+        {car.registration_year ? <span><CarFront aria-hidden="true" />{car.registration_year}</span> : null}
+        {car.mileage_km != null ? <span><Gauge aria-hidden="true" />{formatKm(car.mileage_km)}</span> : null}
+        {engine ? <span>{engine}</span> : null}
+        {power ? <span>{power}</span> : null}
+        {car.fuel_ru ? <span>{car.fuel_ru}</span> : null}
+        {car.transmission_ru ? <span>{car.transmission_ru}</span> : null}
+        {car.drive_ru ? <span>{car.drive_ru}</span> : null}
       </div>
-      <div className={styles.cardFooter}><div className={styles.cardEstimate}><strong>{formatChinaDisplayPrice(car.price_cny, priceFactor, currency)}</strong><small>{car.price_type_ru || "Основная цена"}</small></div><Link prefetch={false} className={styles.detailsLink} href={detailHref}>Подробнее <ArrowRight size={15} /></Link></div>
+      <footer>
+        <div>
+          <CatalogPrice price={price} />
+          <p className={styles.cardPriceNote}>{priceInfo}</p>
+        </div>
+      </footer>
     </div>
   </article>;
 }
