@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Check, ChevronDown } from "lucide-react";
 import { CatalogNavigation } from "@/components/mobile-de/CatalogNavigation";
 import { ChinaGallery } from "@/components/china/ChinaGallery";
 import { ChinaInquiry } from "@/components/china/ChinaInquiry";
@@ -27,28 +28,30 @@ const inspectionLabel: Record<string, string> = {
 
 function Specs({ car }: { car: ChinaCatalogDetail }) {
   const rows: Array<[string, unknown]> = [
-    ["Марка", car.brand_ru], ["Модель", car.model_name_latin], ["Год регистрации", car.registration_year],
-    ["Пробег", formatKm(car.mileage_km)], ["Тип двигателя", car.fuel_ru], ["Объём двигателя", car.displacement_cc ? `${car.displacement_cc} см³` : null],
+    ["Первая регистрация", car.registration_year],
+    ["Пробег", formatKm(car.mileage_km)],
+    ["Объём двигателя", car.displacement_cc ? `${car.displacement_cc} см³` : null],
     ["Мощность", car.power_hp ? `${car.power_hp} л. с.` : car.power_kw ? `${car.power_kw} кВт` : null],
-    ["Коробка передач", car.transmission_ru], ["Привод", car.drive_ru], ["Кузов", car.body_ru],
-    ["Количество мест", car.seats], ["Запас хода", car.range_km ? `${car.range_km} км` : null], ["Город", car.city_ru],
+    ["Топливо", car.fuel_ru], ["Коробка передач", car.transmission_ru], ["Привод", car.drive_ru],
+    ["Кузов", car.body_ru], ["Количество мест", car.seats],
+    ["Запас хода", car.range_km ? `${car.range_km} км` : null], ["Город", car.city_ru],
   ];
-  return <dl className={styles.specs}>{rows.filter(([, value]) => value != null && value !== "").map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{shown(value)}</dd></div>)}</dl>;
+  const visibleRows = rows.filter(([, value]) => value != null && value !== "");
+  return <>
+    <div className="dossier-spec-cards">{visibleRows.slice(0, 4).map(([label, value]) => <div key={label}><span>{label}</span><b>{shown(value)}</b></div>)}</div>
+    <div className="dossier-lines">{visibleRows.slice(4).map(([label, value]) => <div key={label}><span>{label}</span><b>{shown(value)}</b></div>)}</div>
+  </>;
 }
 
 function Options({ car }: { car: ChinaCatalogDetail }) {
-  if (!car.trim_options.length) return <p className={styles.muted}>Список опций для этого автомобиля недоступен.</p>;
-  const grouped = car.trim_options.reduce((result, item) => {
-    const category = item.category_ru || "Другое";
-    const items = result.get(category) || [];
-    items.push(item);
-    result.set(category, items);
-    return result;
-  }, new Map<string, ChinaCatalogDetail["trim_options"]>());
-  return <div className={styles.optionGroups}>{Array.from(grouped, ([category, items]) => <details key={category}>
-    <summary>{category} · {items.length}</summary>
-    <ul>{items.map((item, index) => <li key={`${item.option_name}-${index}`}><span>{item.option_name}</span>{item.value_ru ? <b>{item.value_ru}</b> : null}</li>)}</ul>
-  </details>)}</div>;
+  if (!car.trim_options.length) return null;
+  return <div className="dossier-options"><details>
+    <summary><span><b>Опции автомобиля</b><small>{car.trim_options.length} пунктов</small></span><ChevronDown size={18} /></summary>
+    <div>{car.trim_options.map((item, index) => <article key={`${item.option_name}-${index}`}>
+      <span className="equipment-mark"><Check size={13} /></span>
+      <span>{item.option_name}{item.value_ru ? <small>{item.value_ru}</small> : null}</span>
+    </article>)}</div>
+  </details></div>;
 }
 
 export default async function ChinaListingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -83,8 +86,8 @@ export default async function ChinaListingPage({ params, searchParams }: { param
               car.city_ru ? `город — ${car.city_ru}` : null,
             ].filter(Boolean).join(" · ")}</p>
           </section>
-          <section className={styles.panel}><h2>Характеристики автомобиля</h2><Specs car={car} /></section>
-          <section className={styles.panel}><h2>Комплектация и опции</h2>{car.trim_en ? <p className={styles.trim}>Комплектация: <b>{car.trim_en}</b></p> : null}<Options car={car} /></section>
+          <section className="dossier-card"><h2>Общие данные</h2><Specs car={car} /></section>
+          {car.trim_options.length ? <section className="dossier-card"><h2>Комплектация и опции</h2>{car.trim_en ? <p className={styles.description}>Комплектация: <b>{car.trim_en}</b></p> : null}<Options car={car} /></section> : null}
           <section className={styles.panel}><h2>Осмотр и состояние</h2><div className={styles.reportState}><b>{reportLabel}</b>{inspection?.has_defect_imgs_evidence || car.has_defect_imgs_evidence ? <span className={styles.finding}>Есть фото замечаний</span> : null}</div></section>
         </div>
       </div>
