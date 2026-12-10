@@ -103,7 +103,6 @@ function CatalogCard({ car, returnTo, eager = false, priceFactor, currency, dest
   return <article className={`${styles.card} result-car`}>
     <Link prefetch={false} href={detailHref} className={`${styles.cardImage} result-car-media`} aria-label={`Открыть ${title}`}>
       <ChinaCatalogImage src={car.main_photo_url} alt={title} eager={eager} />
-      <span className={styles.countryTag}>КИТАЙ</span>
     </Link>
     <div className="result-car-body">
       <div className={styles.cardMeta}>{car.brand_en || car.brand_ru}{car.city_ru ? ` · ${car.city_ru}` : ""}</div>

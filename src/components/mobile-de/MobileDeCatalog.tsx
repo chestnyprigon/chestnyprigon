@@ -76,7 +76,6 @@ export function ListingCard({ listing, exchangeRates, detailHref, destination = 
     <article className={styles.card}>
       <Link prefetch={false} className={styles.cardImage} href={href} aria-label={`Открыть ${name}`}>
         {listing.primary_image?.url ? <MobileDeCardPhoto src={listing.primary_image.url} alt={name} /> : <span className={styles.noImage}>Фото появится позже</span>}
-        <span className={styles.countryTag}>Европа</span>
       </Link>
       <div className={styles.cardBody}>
         <Link prefetch={false} className={styles.cardTitle} href={href}>{name}</Link>
