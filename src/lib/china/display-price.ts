@@ -27,6 +27,6 @@ export function convertChinaPrice(priceCny: number | null | undefined, factor: n
 
 export function formatChinaDisplayPrice(priceCny: number | null | undefined, factor: number | null | undefined, currency: DisplayCurrency) {
   const amount = convertChinaPrice(priceCny, factor);
-  if (amount === null) return "Цена уточняется";
+  if (amount === null) return null;
   return new Intl.NumberFormat("ru-RU", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount);
 }

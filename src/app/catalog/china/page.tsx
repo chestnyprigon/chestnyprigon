@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CarFront, Gauge, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, CarFront, Gauge } from "lucide-react";
 import { CatalogNavigation, CatalogDirections } from "@/components/mobile-de/CatalogNavigation";
 import { MobileDeFilterPanel } from "@/components/mobile-de/MobileDeFilterPanel";
 import { ChinaCatalogImage } from "@/components/china/ChinaCatalogImage";
@@ -102,7 +102,7 @@ function CatalogCard({ car, returnTo, eager = false, priceFactor, currency, dest
   const engine = car.displacement_cc ? `${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }).format(car.displacement_cc / 1000)} л` : null;
   const power = car.power_hp ? `${car.power_hp} л. с.` : car.power_kw ? `${car.power_kw} кВт` : null;
   const price = formatChinaDisplayPrice(car.price_cny, priceFactor, currency);
-  const priceInfo = "Цена предварительная. Итоговый расчёт уточнит менеджер.";
+  const priceInfo = "Цена объявления Dongchedi, пересчитанная из CNY в выбранную валюту.";
   return <article className={`${styles.card} result-car`}>
     <Link prefetch={false} href={detailHref} className={`${styles.cardImage} result-car-media`} aria-label={`Открыть ${title}`}>
       <ChinaCatalogImage src={car.main_photo_url} fallbackSrcs={car.gallery_photo_urls} alt={title} eager={eager} />
@@ -121,9 +121,7 @@ function CatalogCard({ car, returnTo, eager = false, priceFactor, currency, dest
         {car.drive_ru ? <span>{car.drive_ru}</span> : null}
       </div>
       <footer>
-        <div>
-          <CatalogPrice price={price} info={priceInfo} />
-        </div>
+        <div>{price ? <CatalogPrice price={price} info={priceInfo} /> : null}</div>
       </footer>
     </div>
   </article>;

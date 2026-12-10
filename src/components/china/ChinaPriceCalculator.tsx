@@ -10,14 +10,8 @@ import styles from "./ChinaPriceCalculator.module.css";
 
 type Currency = "USD" | "BYN" | "RUB" | "EUR";
 
-function amount(value: number | null, currency: Currency) {
-  if (value == null) return "Уточняется";
+function amount(value: number, currency: Currency) {
   return new Intl.NumberFormat("ru-RU", { style: "currency", currency, maximumFractionDigits: 0 }).format(value);
-}
-
-function lineAmount(line: ChinaTurnkeyDisplayQuote["lines"][number], currency: Currency) {
-  if (line.amount !== null) return amount(line.amount, currency);
-  return "Уточняется";
 }
 
 export function ChinaPriceCalculator({ skuId, initialDestination, initialCurrency }: { skuId: string; initialDestination: "by" | "ru"; initialCurrency: Currency }) {
@@ -29,15 +23,12 @@ export function ChinaPriceCalculator({ skuId, initialDestination, initialCurrenc
   const currency = validCurrencies.includes(urlCurrency as Currency)
     ? urlCurrency as Currency
     : validCurrencies.includes(initialCurrency) ? initialCurrency : destination === "ru" ? "RUB" : "USD";
-  const [quote, setQuote] = useState<ChinaTurnkeyDisplayQuote | null>(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const requestKey = `${skuId}|${destination}|${currency}`;
+  const [request, setRequest] = useState<{ key: string; quote: ChinaTurnkeyDisplayQuote | null; error: string; loading: boolean }>({ key: "", quote: null, error: "", loading: true });
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setError("");
-    setQuote(null);
+    const key = `${skuId}|${destination}|${currency}`;
     fetch(`/api/catalog/china/${encodeURIComponent(skuId)}/price`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -46,35 +37,36 @@ export function ChinaPriceCalculator({ skuId, initialDestination, initialCurrenc
     }).then(async (response) => {
       const payload = await response.json() as { quote?: ChinaTurnkeyDisplayQuote; error?: string };
       if (!response.ok || !payload.quote) throw new Error(payload.error || "Не удалось загрузить расчёт.");
-      setQuote(payload.quote);
+      setRequest({ key, quote: payload.quote, error: "", loading: false });
     }).catch((cause: unknown) => {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Не удалось загрузить расчёт.");
-    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+      if (!controller.signal.aborted) setRequest({ key, quote: null, error: cause instanceof Error ? cause.message : "Не удалось загрузить расчёт.", loading: false });
+    });
     return () => controller.abort();
   }, [skuId, destination, currency]);
 
-  const total = quote?.total !== null && quote?.total !== undefined
-      ? amount(quote.total, currency)
-      : quote?.subtotalKnown != null ? amount(quote.subtotalKnown, currency) : "Уточняется";
-  const priceNote = quote?.missing.some((reason) => /двигател|мощност/i.test(reason))
-    ? "Показана сумма рассчитанных расходов. В объявлении не хватает данных о двигателе для расчёта государственных платежей. Итоговую сумму подтвердим по документам автомобиля."
-    : "Расчёт предварительный. Если часть платежей не указана, итоговую сумму подтвердим по документам автомобиля.";
+  const currentRequest = request.key === requestKey ? request : null;
+  const quote = currentRequest?.quote ?? null;
+  const error = currentRequest?.error ?? "";
+  const loading = currentRequest?.loading ?? true;
+  const completeQuote = quote?.complete && quote.total !== null;
 
   return <section className={styles.calculator} aria-label="Расчёт автомобиля под ключ">
     <DossierDestinationSelector initialDestination={initialDestination} initialCurrency={initialCurrency} />
-    <div className="dossier-total">
-      <span>Предварительная цена под ключ</span>
-      <strong>{total}{quote ? <InfoTooltip label="Пояснение к предварительной цене">{priceNote}</InfoTooltip> : null}</strong>
-      <small>{destination === "ru" ? "с доставкой и оформлением в России" : "с доставкой и оформлением в Беларуси"}</small>
-    </div>
-    <details className="dossier-calculation" open>
-      <summary><Calculator size={15} />Расчёт цены <span>⌄</span></summary>
-      <div className="dossier-client-table">
-        {loading ? <p><span>Загружаем расчёт</span><b>…</b></p> : null}
-        {error ? <p className={styles.error} role="alert">{error}</p> : null}
-        {quote?.lines.map((line, index) => <p className={line.label === "Автомобиль" ? "is-emphasis" : ""} key={`${line.label}-${index}`}><span>{line.label}</span><b>{lineAmount(line, currency)}</b></p>)}
-        {quote?.rateDate ? <small className="dossier-rate-note">Курс расчёта на {quote.rateDate}</small> : null}
+    {loading ? <p><span>Загружаем расчёт</span><b>…</b></p> : null}
+    {error ? <p className={styles.error} role="alert">{error}</p> : null}
+    {completeQuote ? <>
+      <div className="dossier-total">
+        <span>Предварительная цена под ключ</span>
+        <strong>{amount(quote.total!, currency)}<InfoTooltip label="Пояснение к предварительной цене">Предварительный расчёт по данным объявления и выбранной комплектации.</InfoTooltip></strong>
+        <small>{destination === "ru" ? "с доставкой и оформлением в России" : "с доставкой и оформлением в Беларуси"}</small>
       </div>
-    </details>
+      <details className="dossier-calculation" open>
+        <summary><Calculator size={15} />Расчёт цены <span>⌄</span></summary>
+        <div className="dossier-client-table">
+          {quote.lines.filter((line) => line.amount !== null).map((line, index) => <p className={line.label === "Автомобиль" ? "is-emphasis" : ""} key={`${line.label}-${index}`}><span>{line.label}</span><b>{amount(line.amount!, currency)}</b></p>)}
+          {quote.rateDate ? <small className="dossier-rate-note">Курс расчёта на {quote.rateDate}</small> : null}
+        </div>
+      </details>
+    </> : null}
   </section>;
 }

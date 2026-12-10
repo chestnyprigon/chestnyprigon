@@ -3,7 +3,7 @@ import "server-only";
 import { customsDutyEur, vehicleAgeBand } from "@/lib/pricing/chestny-prigon-profile";
 import { fetchCbrRates } from "@/lib/pricing/cbr-rates";
 import { fetchNbrbChinaRates } from "@/lib/pricing/nbrb-rates";
-import { calculateRussiaTks } from "@/lib/pricing/vehicle-power-tks";
+import { calculateRussiaTks, resolveBestPowerRecord } from "@/lib/pricing/vehicle-power-tks";
 import { EUROPE_BELARUS_PRICING_PROFILE } from "@/lib/pricing/europe-belarus";
 import type { ChinaCatalogDetail } from "./types";
 import { getChinaEngineDisplacementCc } from "./engine-displacement";
@@ -74,7 +74,7 @@ export async function calculateChinaBelarusQuote(car: ChinaCatalogDetail): Promi
     missing.push("Нет объёма двигателя для расчёта пошлины.");
   } else {
     dutyEur = customsDutyEur({ priceEur, engineCc: engineDisplacement.cc, ageBand, preferential: true });
-    if (kind === "hybrid") assumptions.push("Для гибрида применена действующая в профиле ЧП формула ДВС; окончательная классификация силовой установки требует проверки документов.");
+    if (kind === "hybrid") assumptions.push("Для гибрида использованы характеристики двигателя внутреннего сгорания.");
   }
   if (ageBand) recyclingByn = ageBand === "up_to_three_years"
     ? EUROPE_BELARUS_PRICING_PROFILE.recyclingFeeByn.upToThreeYears
@@ -138,13 +138,57 @@ export async function calculateChinaRussiaQuote(car: ChinaCatalogDetail): Promis
       const powerKw = car.power_kw ?? (car.power_hp! / 1.3596216173);
       const electric = kind === "electric";
       const hybrid = kind === "hybrid";
-      const tks = await calculateRussiaTks({ vehicle: {
-        price: { amount: priceRub, currency: "RUB" },
+      const powertrain = russianPowertrain(car.fuel_ru);
+      const baseVehicle = {
+        price: { amount: priceRub, currency: "RUB" as const },
         firstRegistration: { year: car.registration_year }, modelYear: car.registration_year,
-        engineCc: engineDisplacement?.cc ?? null,
-        powertrain: russianPowertrain(car.fuel_ru),
-        power: { calculationPowerKw: electric ? powerKw * 0.45 : powerKw, basis: electric ? "electric_30min" : hybrid ? "system_combined" : "combustion_rated", confidence: "ESTIMATED", sourceRef: `dongchedi:${car.sku_id}:listing-power` },
-      } });
+        engineCc: engineDisplacement?.cc ?? null, powertrain,
+      };
+      let hybridPowerRecord: Awaited<ReturnType<typeof resolveBestPowerRecord>> | null = null;
+      if (hybrid) {
+        try {
+          const resolved = await resolveBestPowerRecord({
+            brand: car.brand_en,
+            model: car.model_name_latin,
+            ...(car.trim_en ? { trim: car.trim_en } : {}),
+            year: car.registration_year,
+            firstRegistrationYear: car.registration_year,
+            ...(engineDisplacement?.cc ? { engineCc: engineDisplacement.cc } : {}),
+            ...(car.fuel_ru ? { fuelType: car.fuel_ru } : {}),
+            market: "China",
+            powertrain,
+            combustionKw: powerKw,
+          });
+          if (resolved.propulsion === powertrain) hybridPowerRecord = resolved;
+        } catch {
+          // Use the same project fallback as the Korea/Europe TKS path when no China power record matches.
+        }
+      }
+      const estimatedHybridSystemKw = round(powerKw * 1.1125);
+      const tks = hybrid
+        ? await calculateRussiaTks({
+          vehicle: {
+            ...baseVehicle,
+            ...(hybridPowerRecord ? { powerRecord: hybridPowerRecord } : {
+              power: {
+                calculationPowerKw: estimatedHybridSystemKw,
+                basis: "system_combined" as const,
+                confidence: "ESTIMATED" as const,
+                sourceRef: `dongchedi:${car.sku_id}:hybrid-system-estimate`,
+                combustionPowerKw: powerKw,
+                electric30MinPowerKw: round(powerKw * 0.1125),
+                systemCombinedPowerKw: estimatedHybridSystemKw,
+                hybridDvsAboveElectric30Min: true,
+              },
+            }),
+          },
+        })
+        : await calculateRussiaTks({
+          vehicle: {
+            ...baseVehicle,
+            power: { calculationPowerKw: electric ? powerKw * 0.45 : powerKw, basis: electric ? "electric_30min" : "combustion_rated", confidence: "ESTIMATED", sourceRef: `dongchedi:${car.sku_id}:listing-power` },
+          },
+        });
       government = { customsValueRub: tks.customsValueRub, dutyRub: tks.dutyRub, exciseRub: tks.exciseRub, vatRub: tks.vatRub, recyclingFeeRub: tks.recyclingFeeRub, customsProcessingFeeRub: tks.customsProcessingFeeRub, officialSubtotalRub: tks.officialSubtotalRub };
       governmentRules = `${tks.engine}; правила ${tks.rulesVersion}; мощность передана как оценочная из карточки источника.`;
       const governmentItems = [
@@ -159,7 +203,7 @@ export async function calculateChinaRussiaQuote(car: ChinaCatalogDetail): Promis
       missing.push("ТКС не вернул расчёт государственных платежей; требуется повторная проверка.");
     }
   }
-  if (!engineDisplacement && kind !== "electric") missing.push("Нет объёма двигателя; государственная сумма ТКС может требовать уточнения по документам.");
+  if (!engineDisplacement && kind !== "electric") missing.push("Нет объёма двигателя для расчёта ТКС.");
   return {
     destination: "RU", complete: government?.officialSubtotalRub != null && missing.length === 0, currency: "RUB",
     total: government?.officialSubtotalRub != null && missing.length === 0 ? round(known + government.officialSubtotalRub) : null,
