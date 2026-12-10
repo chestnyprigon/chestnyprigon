@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useRef, useState, type TouchEvent } from "react";
-import { X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { ChinaGalleryPhoto } from "@/lib/china/types";
 import styles from "./ChinaGallery.module.css";
 
@@ -56,7 +56,16 @@ export function ChinaGallery({ photos, title }: { photos: ChinaGalleryPhoto[]; t
   };
   const allImagesFailed = list.every((item) => failedUrls.has(item.photo_url));
   return <div className={styles.gallery}>
-    <div className={styles.main} onTouchStart={beginSwipe} onTouchEnd={endSwipe}>{allImagesFailed ? <span className={styles.unavailable} role="img" aria-label={`${title} — фотографии недоступны`}>Фотографии автомобиля временно недоступны</span> : photo(active)}{!allImagesFailed ? <button type="button" onClick={() => setLightbox(true)} aria-label="Открыть фото на весь экран">Увеличить</button> : null}</div>
+    <div className={styles.main} onTouchStart={beginSwipe} onTouchEnd={endSwipe}>
+      {allImagesFailed ? <span className={styles.unavailable} role="img" aria-label={`${title} — фотографии недоступны`}>Фотографии автомобиля временно недоступны</span> : photo(active)}
+      {!allImagesFailed ? <>
+        <button type="button" className={styles.enlarge} onClick={() => setLightbox(true)} aria-label="Открыть фото на весь экран">Увеличить</button>
+        {list.length > 1 ? <div className={styles.webArrows}>
+          <button type="button" onClick={() => move(-1)} aria-label="Предыдущее фото"><ChevronLeft /></button>
+          <button type="button" onClick={() => move(1)} aria-label="Следующее фото"><ChevronRight /></button>
+        </div> : null}
+      </> : null}
+    </div>
     <div className={styles.thumbnails}>{list.map((item,index)=><button type="button" key={`${item.position}-${item.photo_url}`} aria-pressed={index===active} aria-label={`Показать фото ${index+1}`} onClick={() => setActive(index)}>{photo(index)}</button>)}</div>
     {lightbox && !allImagesFailed ? <div className={styles.lightbox} role="dialog" aria-modal="true" aria-label={`Фотографии ${title}`} onTouchStart={beginSwipe} onTouchEnd={endSwipe}><button type="button" className={styles.close} onClick={() => setLightbox(false)} aria-label="Закрыть"><X /></button>{photo(active,true)}</div> : null}
   </div>;
