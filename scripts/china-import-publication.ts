@@ -18,12 +18,12 @@ path, table, offset, limit = sys.argv[1],sys.argv[2],int(sys.argv[3]),int(sys.ar
 c=sqlite3.connect('file:'+path+'?mode=ro',uri=True); c.row_factory=sqlite3.Row
 queries={
 'listings': '''select c.*,p.registration_raw,p.model_year,p.price_type_raw,p.is_financial_price,p.listing_status,p.source_first_seen_at,p.source_last_checked_at,p.source_brand_id,p.dictionary_version
-from publication_candidates_localized c join prepared_cars p using(sku_id) order by c.sku_id limit ? offset ?''',
-'images': '''select ph.sku_id,ph.position,ph.photo_url,ph.is_main from prepared_photos ph join publication_candidates_localized c using(sku_id) order by ph.sku_id,ph.position limit ? offset ?''',
-'inspections': '''select s.* from prepared_inspection_summary s join publication_candidates_localized c using(sku_id) order by s.sku_id limit ? offset ?''',
-'profiles': '''select p.*,c.brand_en,c.series_id,c.model_year,c.series_ru from prepared_trim_profiles p join (select distinct car_id,brand_en,series_id,model_year,series_ru from prepared_cars where sku_id in (select sku_id from publication_candidates_localized)) c using(car_id) order by p.car_id limit ? offset ?''',
-'options': '''select row_number() over (partition by o.car_id order by o.category_ru,o.option_name,o.value_ru)-1 as position,o.* from publication_trim_options o where o.car_id in (select distinct car_id from publication_candidates_localized where car_id is not null) order by o.car_id,position limit ? offset ?''',
-'tags': '''select t.* from publication_tags t join publication_candidates_localized c using(sku_id) order by t.sku_id,t.category,t.normalized_key limit ? offset ?'''
+from publication_candidates_localized c join prepared_cars p using(sku_id) where (p.fuel_ru is null or p.fuel_ru <> 'Электромобиль') order by c.sku_id limit ? offset ?''',
+'images': '''select ph.sku_id,ph.position,ph.photo_url,ph.is_main from prepared_photos ph join publication_candidates_localized c using(sku_id) join prepared_cars p using(sku_id) where (p.fuel_ru is null or p.fuel_ru <> 'Электромобиль') order by ph.sku_id,ph.position limit ? offset ?''',
+'inspections': '''select s.* from prepared_inspection_summary s join publication_candidates_localized c using(sku_id) join prepared_cars p using(sku_id) where (p.fuel_ru is null or p.fuel_ru <> 'Электромобиль') order by s.sku_id limit ? offset ?''',
+'profiles': '''select p.*,c.brand_en,c.series_id,c.model_year,c.series_ru from prepared_trim_profiles p join (select distinct car_id,brand_en,series_id,model_year,series_ru from prepared_cars where (fuel_ru is null or fuel_ru <> 'Электромобиль') and sku_id in (select sku_id from publication_candidates_localized)) c using(car_id) order by p.car_id limit ? offset ?''',
+'options': '''select row_number() over (partition by o.car_id order by o.category_ru,o.option_name,o.value_ru)-1 as position,o.* from publication_trim_options o where o.car_id in (select distinct p.car_id from prepared_cars p join publication_candidates_localized c using(sku_id) where (p.fuel_ru is null or p.fuel_ru <> 'Электромобиль') and p.car_id is not null) order by o.car_id,position limit ? offset ?''',
+'tags': '''select t.* from publication_tags t join publication_candidates_localized c using(sku_id) join prepared_cars p using(sku_id) where (p.fuel_ru is null or p.fuel_ru <> 'Электромобиль') order by t.sku_id,t.category,t.normalized_key limit ? offset ?'''
 }
 for r in c.execute(queries[table],(limit,offset)):
  print(json.dumps(dict(r),ensure_ascii=False,separators=(',',':')))

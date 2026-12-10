@@ -15,12 +15,12 @@ export const metadata: Metadata = { title: "Автомобиль из Китая
 
 const shown = (value: unknown) => value == null || value === "" ? "—" : String(value);
 const inspectionLabel: Record<string, string> = {
-  detailed_dongchedi_report: "Полный отчёт Dongchedi доступен",
-  detailed_third_party_report: "Есть отдельные сведения сторонней проверки, полного отчёта нет",
-  no_detailed_report: "Полный отчёт осмотра не предоставлен",
-  partial_report_available: "Есть частичные сведения об осмотре, полного отчёта нет",
-  source_check_available: "Источник показывает отдельные сведения проверки, полного отчёта нет",
-  opaque_or_unrecognized: "Формат сведений об осмотре не удалось определить",
+  detailed_dongchedi_report: "Подробный отчёт осмотра доступен",
+  detailed_third_party_report: "Подробный отчёт осмотра не предоставлен",
+  no_detailed_report: "Подробный отчёт осмотра не предоставлен",
+  partial_report_available: "Подробный отчёт осмотра не предоставлен",
+  source_check_available: "Подробный отчёт осмотра не предоставлен",
+  opaque_or_unrecognized: "Подробный отчёт осмотра не предоставлен",
 };
 
 function Specs({ car }: { car: ChinaCatalogDetail }) {
@@ -29,13 +29,13 @@ function Specs({ car }: { car: ChinaCatalogDetail }) {
     ["Пробег", formatKm(car.mileage_km)], ["Тип двигателя", car.fuel_ru], ["Рабочий объём", car.displacement_cc ? `${car.displacement_cc} см³` : null],
     ["Мощность", car.power_hp ? `${car.power_hp} л. с.` : car.power_kw ? `${car.power_kw} кВт` : null],
     ["Коробка передач", car.transmission_ru], ["Привод", car.drive_ru], ["Кузов", car.body_ru],
-    ["Мест", car.seats], ["Запас хода по данным источника", car.range_km ? `${car.range_km} км` : null], ["Город", car.city_ru],
+    ["Мест", car.seats], ["Запас хода", car.range_km ? `${car.range_km} км` : null], ["Город", car.city_ru],
   ];
   return <dl className={styles.specs}>{rows.filter(([, value]) => value != null && value !== "").map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{shown(value)}</dd></div>)}</dl>;
 }
 
 function Options({ car }: { car: ChinaCatalogDetail }) {
-  if (!car.trim_options.length) return <p className={styles.muted}>Справочник оснащения для этой модели и комплектации пока не сопоставлен.</p>;
+  if (!car.trim_options.length) return <p className={styles.muted}>Комплектация не указана.</p>;
   const grouped = car.trim_options.reduce((result, item) => {
     const category = item.category_ru || "Другое";
     const items = result.get(category) || [];
@@ -58,29 +58,28 @@ export default async function ChinaListingPage({ params, searchParams }: { param
   const car = await getChinaCatalogListing(id);
   if (!car) notFound();
   const title = car.title_latin || [car.brand_en, car.model_name_latin].filter(Boolean).join(" ") || "China vehicle";
-  const checkedAt = car.source_last_checked_at || car.source_checked_at;
   const inspection = car.inspection;
   const reportStatus = inspection?.report_status || car.inspection_report_status;
-  const reportLabel = inspectionLabel[reportStatus] || inspection?.display_label_ru || car.inspection_display_label || "Статус осмотра не указан";
+  const reportLabel = inspectionLabel[reportStatus] || "Подробный отчёт осмотра не предоставлен";
 
   return <main className={catalogStyles.page}>
     <CatalogNavigation active="china" />
     <div className={styles.wrap}>
-      <div className={styles.back}><Link href={returnTo}>← Вернуться к результатам</Link><span>Данные источника обновляются отдельно; наличие и цена требуют подтверждения.</span></div>
+      <div className={styles.back}><Link href={returnTo}>← Вернуться к результатам</Link></div>
       <div className={styles.title}><p>АВТОМОБИЛЬ ИЗ КИТАЯ · DONGCHEDI</p><h1>{title}</h1>{car.trim_en ? <span>{car.trim_en}</span> : null}</div>
       <div className={styles.columns}>
         <div className={styles.mainColumn}>
-          <section className={styles.media}><ChinaGallery photos={car.photos} title={title} /><p className={styles.mediaNote}>Фотографии предоставлены источником объявления.</p></section>
-          {car.tags.length ? <section className={styles.panel}><h2>Метки объявления</h2><div className={styles.tags}>{car.tags.map((tag, index) => <span key={`${tag.category}-${index}`}>{tag.translation_ru}</span>)}</div><p className={styles.muted}>Это формулировки источника или продавца, а не независимое подтверждение характеристик.</p></section> : null}
+          <section className={styles.media}><ChinaGallery photos={car.photos} title={title} /></section>
+          {car.tags.length ? <section className={styles.panel}><h2>Особенности объявления</h2><div className={styles.tags}>{car.tags.map((tag, index) => <span key={`${tag.category}-${index}`}>{tag.translation_ru}</span>)}</div></section> : null}
         </div>
         <aside className={styles.details}>
           <section className={`${styles.panel} ${styles.pricePanel}`}><div className={styles.sourceRow}><span>ИСТОЧНИК · DONGCHEDI</span><a href={car.source_url} target="_blank" rel="noreferrer">Объявление ↗</a></div><h2 className={styles.priceTitle}>{title}</h2>{car.trim_en ? <p className={styles.trim}>{car.trim_en}</p> : null}<ChinaPriceCalculator car={car} /><ChinaInquiry car={car} title={title} /></section>
           <section className={styles.panel}><h2>Характеристики автомобиля</h2><Specs car={car} /></section>
-          <section className={styles.panel}><h2>Комплектация и опции</h2><p className={styles.note}>Здесь показаны справочные заводские характеристики сопоставленной комплектации. Они не подтверждают наличие каждой опции на конкретном подержанном автомобиле.</p>{car.trim_en ? <p className={styles.trim}>Комплектация источника: <b>{car.trim_en}</b>{car.trim_match_status ? <small> · сопоставление: {car.trim_match_status}</small> : null}</p> : null}<Options car={car} /></section>
-          <section className={styles.panel}><h2>Осмотр и состояние</h2><div className={styles.reportState}><b>{reportLabel}</b>{inspection?.source_provider && inspection.source_provider !== "none" ? <span>Источник отчёта: {inspection.source_provider}</span> : null}{inspection?.report_date_raw ? <span>Дата отчёта: {inspection.report_date_raw}</span> : null}{inspection?.has_defect_imgs_evidence || car.has_defect_imgs_evidence ? <span className={styles.finding}>Источник содержит отдельные фото замечаний</span> : null}</div><p className={styles.note}>{inspection?.source_notice_ru || "Отсутствие подробного отчёта не означает, что автомобиль не имеет повреждений. Данные осмотра источника не являются независимой оценкой."}</p></section>
+          <section className={styles.panel}><h2>Комплектация и опции</h2>{car.trim_en ? <p className={styles.trim}>Комплектация: <b>{car.trim_en}</b></p> : null}<Options car={car} /></section>
+          <section className={styles.panel}><h2>Осмотр и состояние</h2><div className={styles.reportState}><b>{reportLabel}</b>{inspection?.has_defect_imgs_evidence || car.has_defect_imgs_evidence ? <span className={styles.finding}>Есть фото замечаний</span> : null}</div></section>
         </aside>
       </div>
-      <footer className={styles.source}><span>Источник: Dongchedi · ID {car.sku_id}{checkedAt ? ` · проверено ${new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(checkedAt))} UTC` : ""}</span><a href={car.source_url} target="_blank" rel="noreferrer">Открыть объявление у источника ↗</a></footer>
+      <footer className={styles.source}><a href={car.source_url} target="_blank" rel="noreferrer">Открыть объявление на Dongchedi ↗</a></footer>
     </div>
   </main>;
 }

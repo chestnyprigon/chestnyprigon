@@ -12,7 +12,7 @@ import styles from "./china.module.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Каталог автомобилей из Китая — Честный пригон",
-  description: "Автомобили из Китая: активные объявления, нормализованные характеристики и основная цена источника.",
+  description: "Автомобили из Китая с фотографиями, комплектацией и расчётом доставки.",
   robots: { index: false, follow: false },
 };
 
@@ -22,14 +22,9 @@ const SORTS = [["newest","Сначала недавно проверенные"]
 const PRICE_CLASSES = [["fixed_cash_price","Фиксированная полная цена"],["cash_price_negotiable","Цена обсуждается"]] as const;
 const INSPECTION_FILTERS = [["with","С полным отчётом Dongchedi"],["without","Без полного отчёта"]] as const;
 const checkedLabel = (value?: string | null) => {
-  if (!value) return "Дата проверки не указана";
+  if (!value) return "Дата обновления не указана";
   const date = new Date(value);
   return Number.isNaN(date.valueOf()) ? value : new Intl.DateTimeFormat("ru-RU",{day:"2-digit",month:"short",timeZone:"UTC"}).format(date);
-};
-const isFresh = (value?: string | null) => {
-  if (!value) return false;
-  const checkedAt = new Date(value).valueOf();
-  return Number.isFinite(checkedAt) && Date.now() - checkedAt <= 24 * 60 * 60 * 1000;
 };
 
 function parseParams(params: SearchParams): { filters: PageFilters; errors: string[] } {
@@ -106,7 +101,6 @@ function CatalogCard({ car, returnTo, eager = false }: { car: ChinaCatalogListin
     <Link prefetch={false} href={detailHref} className={`${styles.cardImage} result-car-media`} aria-label={`Открыть ${title}`}>
       <ChinaCatalogImage src={car.main_photo_url} alt={title} eager={eager} />
       <span className={styles.countryTag}>КИТАЙ</span>
-      {car.photos_count > 0 ? <span className={styles.photoCount}>{car.photos_count} фото</span> : null}
     </Link>
     <div className={styles.cardBody}>
       <div className={styles.cardMeta}><span>{car.brand_ru}</span>{car.city_ru ? <span>{car.city_ru}</span> : null}</div>
@@ -117,7 +111,7 @@ function CatalogCard({ car, returnTo, eager = false }: { car: ChinaCatalogListin
           <span className={car.inspection_report_status === "detailed_dongchedi_report" ? styles.statusAvailable : styles.statusNeutral} />
           {car.inspection_report_status === "detailed_dongchedi_report" ? "Подробный отчёт осмотра" : "Отчёта осмотра нет"}
         </p>
-        <small className={styles.freshness}>{isFresh(car.source_checked_at) ? `Проверено ${checkedLabel(car.source_checked_at)}` : `Снимок ${checkedLabel(car.source_checked_at)}`}</small>
+        <small className={styles.freshness}>Обновлено {checkedLabel(car.source_checked_at)}</small>
       </div>
       <div className={styles.cardFooter}><div className={styles.cardEstimate}><strong>{formatCny(car.price_cny)}</strong><small>{car.price_type_ru || "Основная цена"}</small></div><Link prefetch={false} className={styles.detailsLink} href={detailHref}>Подробнее <ArrowRight size={15} /></Link></div>
     </div>
@@ -140,7 +134,7 @@ export default async function ChinaCatalogPage({ searchParams }: { searchParams:
   return <main className={styles.page}>
     <CatalogNavigation active="china" />
     <section className="catalog-intro">
-      <div><Link href="/">← На главную</Link><p className="premium-kicker"><span />Каталог Китая</p><h1>Авто из Китая<br />под ключ</h1><p>Объявления Dongchedi с подробной карточкой, опциями и предварительной стоимостью под ключ.</p></div>
+      <div><Link href="/">← На главную</Link><p className="premium-kicker"><span />Каталог Китая</p><h1>Авто из Китая<br />под ключ</h1><p>Фотографии, комплектации и предварительный расчёт доставки до Минска или Москвы.</p></div>
       <div className="catalog-intro-stat"><strong>{result.total.toLocaleString("ru-RU")} авто</strong><span>в каталоге</span><small>Наличие и стоимость автомобиля уточняются перед покупкой.</small></div>
     </section>
     <CatalogDirections active="china" />
@@ -157,14 +151,13 @@ export default async function ChinaCatalogPage({ searchParams }: { searchParams:
             <div className={styles.rangePair}><label className={styles.field}><span>Мощность от, л. с.</span><input type="number" name="power_min" min="0" max="5000" step="10" defaultValue={filters.powerMinHp || ""} /></label><label className={styles.field}><span>до</span><input type="number" name="power_max" min="0" max="5000" step="10" defaultValue={filters.powerMaxHp === 5000 ? "" : filters.powerMaxHp} /></label></div>
             <div className={styles.rangePair}><label className={styles.field}><span>Цена от, CNY</span><input type="number" name="price_min" min="0" step="1000" defaultValue={filters.priceMin || ""} /></label><label className={styles.field}><span>до, CNY</span><input type="number" name="price_max" min="0" step="1000" max="2000000000" defaultValue={filters.priceMax === 2000000000 ? "" : filters.priceMax} /></label></div></div>
           <label className={styles.field}><span>Основная цена</span><select name="price_class" defaultValue={filters.priceClass || ""}><option value="">Все типы</option>{PRICE_CLASSES.map(([value,label]) => { const facet = result.facets.priceClasses.find((item) => item.value === value); return <option value={value} key={value}>{label}{facet?.count !== undefined ? ` · ${facet.count.toLocaleString("ru-RU")}` : ""}</option>; })}</select></label>
-          <label className={styles.field}><span>Полный отчёт осмотра</span><select name="inspection" defaultValue={filters.inspectionReport || ""}><option value="">Неважно · {result.facets.ranges.count.toLocaleString("ru-RU")}</option>{INSPECTION_FILTERS.map(([value,label]) => { const facet = result.facets.inspectionReports.find((item) => item.value === value); return <option value={value} key={value}>{label}{facet?.count !== undefined ? ` · ${facet.count.toLocaleString("ru-RU")}` : ""}</option>; })}</select><small className={styles.filterFootnote}>Полным считается отчёт глубокой проверки Dongchedi. Частичные сведения покажем отдельно в карточке.</small></label>
+          <label className={styles.field}><span>Подробный отчёт осмотра</span><select name="inspection" defaultValue={filters.inspectionReport || ""}><option value="">Неважно · {result.facets.ranges.count.toLocaleString("ru-RU")}</option>{INSPECTION_FILTERS.map(([value,label]) => { const facet = result.facets.inspectionReports.find((item) => item.value === value); return <option value={value} key={value}>{label}{facet?.count !== undefined ? ` · ${facet.count.toLocaleString("ru-RU")}` : ""}</option>; })}</select></label>
           <div className={styles.dictionaryGrid}><label className={styles.field}><span>Тип двигателя</span><select name="fuel" defaultValue={filters.fuel}><option value="">Любой</option>{result.facets.fuels.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
             <label className={styles.field}><span>Коробка передач</span><select name="transmission" defaultValue={filters.transmission}><option value="">Любая</option>{result.facets.transmissions.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
             <label className={styles.field}><span>Привод</span><select name="drive" defaultValue={filters.drive}><option value="">Любой</option>{result.facets.drives.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label>
             <label className={styles.field}><span>Кузов</span><select name="body_type" defaultValue={filters.bodyType}><option value="">Любой</option>{result.facets.bodyTypes.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label></div>
           <button className={styles.submit} type="submit">Показать {result.total.toLocaleString("ru-RU")} авто <ArrowRight size={16} /></button>
           {errors.length ? <div className={styles.message} role="alert"><strong>Проверьте фильтры</strong><p>{errors.join(" ")}</p></div> : null}
-          <p className={styles.filterFootnote}>Предзаказы и объявления с основной ценой в рассрочку в каталог не входят. Дополнительное финансирование не заменяет основную цену.</p>
         </form>
       </MobileDeFilterPanel>
       <section className={styles.results} id="china-listings">
@@ -180,6 +173,6 @@ export default async function ChinaCatalogPage({ searchParams }: { searchParams:
         </nav> : null}
       </section>
     </div>
-    <footer className={styles.footer}><span>Цена Dongchedi указана в CNY и не включает доставку, пошлины и оформление.</span><span>Наличие и цена требуют подтверждения у источника.</span></footer>
+    <footer className={styles.footer}><span>Цена указана в юанях. Доставка, таможенные платежи и итоговая стоимость рассчитываются отдельно.</span><span>Наличие и цену проверяем перед покупкой.</span></footer>
   </main>;
 }

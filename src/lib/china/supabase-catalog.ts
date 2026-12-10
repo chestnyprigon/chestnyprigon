@@ -137,7 +137,7 @@ async function getSupabaseChinaFacetsUncached(brand?: string) {
 
 const getCachedSupabaseChinaFacets = unstable_cache(
   async (brand: string) => getSupabaseChinaFacetsUncached(brand || undefined),
-  ["china-catalog-facets-v1"],
+  ["china-catalog-facets-v2-no-bev"],
   { revalidate: 300 },
 );
 
@@ -178,7 +178,7 @@ async function getSupabaseChinaListingsUncached(filters: ChinaCatalogFilters): P
 
 const getCachedSupabaseChinaListings = unstable_cache(
   async (filters: ChinaCatalogFilters) => getSupabaseChinaListingsUncached(filters),
-  ["china-catalog-listings-v1"],
+  ["china-catalog-listings-v2-no-bev"],
   { revalidate: 60 },
 );
 
@@ -223,7 +223,7 @@ async function getSupabaseChinaListingUncached(skuId: string): Promise<ChinaCata
 
 const getCachedSupabaseChinaListing = unstable_cache(
   async (skuId: string) => getSupabaseChinaListingUncached(skuId),
-  ["china-catalog-listing-detail-v1"],
+  ["china-catalog-listing-detail-v2-no-bev"],
   { revalidate: 60 },
 );
 

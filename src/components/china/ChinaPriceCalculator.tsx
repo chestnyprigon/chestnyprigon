@@ -47,6 +47,6 @@ export function ChinaPriceCalculator({ car }: { car: ChinaCatalogDetail }) {
       {quote.assumptions.map((item) => <p className={styles.note} key={item}>{item}</p>)}
       {quote.rateDate ? <p className={styles.rate}>Курс НБРБ: {quote.rateDate}</p> : null}
     </> : null}
-    <p className={styles.disclaimer}>Предварительный ориентир по данным объявления. Итог зависит от документов, даты регистрации, таможенной классификации и подтверждения тарифов перевозчика.</p>
+    <p className={styles.disclaimer}>Итоговая сумма предварительная. Перед покупкой проверяем документы и стоимость доставки.</p>
   </section>;
 }
