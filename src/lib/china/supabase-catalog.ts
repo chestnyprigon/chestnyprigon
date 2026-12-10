@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { createSupabasePublicServerClient } from "@/lib/supabase/public-client";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import type { ChinaCatalogDetail, ChinaCatalogFacets, ChinaCatalogFilters, ChinaCatalogListing, ChinaCatalogPage } from "./types";
@@ -105,7 +106,7 @@ function facetPayload(value: Json, brand = ""): ChinaCatalogFacets {
   };
 }
 
-export async function getSupabaseChinaFacets(brand?: string) {
+async function getSupabaseChinaFacetsUncached(brand?: string) {
   const normalizedBrand = brand?.toLowerCase();
   // A single Postgres statement_timeout can happen while other catalogue
   // requests are being served. Retry only that transient error once so it
@@ -130,7 +131,17 @@ export async function getSupabaseChinaFacets(brand?: string) {
   return facetPayload(response.data, normalizedBrand || "");
 }
 
-export async function getSupabaseChinaListings(filters: ChinaCatalogFilters): Promise<ChinaCatalogPage> {
+const getCachedSupabaseChinaFacets = unstable_cache(
+  async (brand: string) => getSupabaseChinaFacetsUncached(brand || undefined),
+  ["china-catalog-facets-v1"],
+  { revalidate: 300 },
+);
+
+export function getSupabaseChinaFacets(brand?: string): Promise<ChinaCatalogFacets> {
+  return getCachedSupabaseChinaFacets(brand?.toLowerCase() || "");
+}
+
+async function getSupabaseChinaListingsUncached(filters: ChinaCatalogFilters): Promise<ChinaCatalogPage> {
   const client = createSupabasePublicServerClient();
   const page = Math.max(1, Math.min(10_000, Math.trunc(filters.page || 1)));
   const offset = (page - 1) * PAGE_SIZE;
@@ -161,7 +172,17 @@ export async function getSupabaseChinaListings(filters: ChinaCatalogFilters): Pr
   return { items: ((data || []) as unknown as PublicListing[]).map(mapListing), total: count || 0, page, pageSize: PAGE_SIZE, facets };
 }
 
-export async function getSupabaseChinaListing(skuId: string): Promise<ChinaCatalogDetail | null> {
+const getCachedSupabaseChinaListings = unstable_cache(
+  async (filters: ChinaCatalogFilters) => getSupabaseChinaListingsUncached(filters),
+  ["china-catalog-listings-v1"],
+  { revalidate: 60 },
+);
+
+export function getSupabaseChinaListings(filters: ChinaCatalogFilters): Promise<ChinaCatalogPage> {
+  return getCachedSupabaseChinaListings(filters);
+}
+
+async function getSupabaseChinaListingUncached(skuId: string): Promise<ChinaCatalogDetail | null> {
   const client = createSupabasePublicServerClient();
   const { data: raw, error } = await client.from("china_catalog_public_listings")
     .select(LISTING_COLUMNS).eq("sku_id", skuId).maybeSingle();
@@ -194,4 +215,14 @@ export async function getSupabaseChinaListing(skuId: string): Promise<ChinaCatal
     } : null,
     source_last_checked_at: row.source_checked_at,
   };
+}
+
+const getCachedSupabaseChinaListing = unstable_cache(
+  async (skuId: string) => getSupabaseChinaListingUncached(skuId),
+  ["china-catalog-listing-detail-v1"],
+  { revalidate: 60 },
+);
+
+export function getSupabaseChinaListing(skuId: string): Promise<ChinaCatalogDetail | null> {
+  return getCachedSupabaseChinaListing(skuId);
 }
