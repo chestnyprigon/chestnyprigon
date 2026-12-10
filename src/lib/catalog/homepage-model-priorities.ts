@@ -39,6 +39,20 @@ export const EUROPE_HOMEPAGE_MODEL_PRIORITIES: readonly HomepageModelPriority[] 
   { make: "BMW", model: "3 Series 318", modelAliases: ["3 Series", "3er", "3-Serie", "3시리즈", "318", "318d", "318i"], variantAliases: ["318", "318d", "318i"] },
 ];
 
+/** Passenger cars for the Europe catalogue storefront: one lead model per make first. */
+export const EUROPE_CATALOG_MODEL_PRIORITIES: readonly HomepageModelPriority[] = [
+  { make: "Opel", model: "Insignia", modelAliases: ["Insignia"] },
+  { make: "Peugeot", model: "3008", modelAliases: ["3008"] },
+  { make: "Renault", model: "Megane", modelAliases: ["Megane", "Mégane"] },
+  { make: "SEAT", model: "Ateca", modelAliases: ["Ateca"] },
+  { make: "Volkswagen", makeAliases: ["VW", "Volkswagen"], model: "Golf", modelAliases: ["Golf"] },
+  { make: "Audi", model: "Q3", modelAliases: ["Q3"] },
+  { make: "BMW", model: "X1", modelAliases: ["X1"] },
+  { make: "Volkswagen", makeAliases: ["VW", "Volkswagen"], model: "Polo", modelAliases: ["Polo"] },
+  { make: "Volkswagen", makeAliases: ["VW", "Volkswagen"], model: "Passat", modelAliases: ["Passat"] },
+  { make: "BMW", model: "3 Series 318", modelAliases: ["3 Series", "3er", "3-Serie", "3시리즈", "318", "318d", "318i"], variantAliases: ["318", "318d", "318i"] },
+];
+
 function normalized(value: string) {
   return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("en-US").replace(/[^\p{L}\p{N}]/gu, "");
 }

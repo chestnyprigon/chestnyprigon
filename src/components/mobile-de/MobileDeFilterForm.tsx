@@ -187,7 +187,7 @@ export function MobileDeFilterForm({ params, initialErrors, currency = "EUR", de
       </label>)}</div>)}
     </div>
 
-    <label className={styles.field}><span>Сортировка</span><select name="sort" value={values.sort || "updated_desc"} onChange={(event) => update("sort", event.target.value)}>{SORT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>{errors.sort && <small role="alert">{errors.sort}</small>}</label>
+    <label className={styles.field}><span>Сортировка</span><select name="sort" value={values.sort || "priority"} onChange={(event) => update("sort", event.target.value)}>{SORT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>{errors.sort && <small role="alert">{errors.sort}</small>}</label>
     {globalDictionary.status === "error" && <p className={styles.filterFootnote}>Не удалось получить марки. Повторите загрузку справочника или введите точную марку в поиск.</p>}
     <button className={styles.submit} type="submit" disabled={pending}>
       {pending ? "Загружаем…" : countPending ? "Считаем автомобили…" : matchingCount === null ? "Показать автомобили" : `Показать ${new Intl.NumberFormat("ru-RU").format(matchingCount)} авто`}<ArrowRight size={18} />

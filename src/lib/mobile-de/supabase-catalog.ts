@@ -7,7 +7,7 @@ import { createSupabaseEuropePublicServerClient } from "@/lib/supabase/public-cl
 import { normalizeMobileDeField, normalizeMobileDeOptions } from "./localization";
 import { mobileDeFilterAliases, normalizeMobileDeFilterOptions } from "./filter-values";
 import { mobileDeMakeKey } from "./makes";
-import { EUROPE_HOMEPAGE_MODEL_PRIORITIES, homepageModelPostgrestFilter, selectHomepagePriorityRows } from "@/lib/catalog/homepage-model-priorities";
+import { EUROPE_CATALOG_MODEL_PRIORITIES, EUROPE_HOMEPAGE_MODEL_PRIORITIES, homepageModelPostgrestFilter, selectHomepagePriorityRows } from "@/lib/catalog/homepage-model-priorities";
 import type { MobileDeFacets, MobileDeFilters, MobileDeListing, MobileDeListingPage } from "./types";
 
 const listingColumns = [
@@ -84,6 +84,66 @@ function applyPriceFilter<T extends { gte: (column: string, value: number) => T;
   return query;
 }
 
+type ListingFilterQuery = {
+  ilike: (column: string, pattern: string) => ListingFilterQuery;
+  or: (filters: string) => ListingFilterQuery;
+  in: (column: string, values: string[]) => ListingFilterQuery;
+  gte: (column: string, value: number) => ListingFilterQuery;
+  lte: (column: string, value: number) => ListingFilterQuery;
+};
+
+async function applyListingFilters<T>(query: T, filters: MobileDeFilters): Promise<{ query: T }> {
+  let filtered = query as unknown as ListingFilterQuery;
+  if (filters.make) filtered = applyMakeFilter(filtered, filters.make);
+  if (filters.model) {
+    const aliases = filters.make ? await matchingModelValues(filters.make, filters.model) : [];
+    filtered = aliases.length ? filtered.in("model", aliases) : filtered.ilike("model", literalIlikePattern(filters.model));
+  }
+  if (filters.fuel_type) filtered = filtered.in("fuel_type", mobileDeFilterAliases("fuel_type", filters.fuel_type));
+  if (filters.transmission) filtered = filtered.in("transmission", mobileDeFilterAliases("transmission", filters.transmission));
+  if (filters.drive) filtered = filtered.in("drive", mobileDeFilterAliases("drive", filters.drive));
+  if (filters.body_type) filtered = filtered.in("body_type", mobileDeFilterAliases("body_type", filters.body_type));
+  filtered = applyPriceFilter(filtered, filters);
+  if (filters.registration_year_min) filtered = filtered.gte("registration_year", Number(filters.registration_year_min));
+  if (filters.registration_year_max) filtered = filtered.lte("registration_year", Number(filters.registration_year_max));
+  if (filters.mileage_min) filtered = filtered.gte("mileage_km", Number(filters.mileage_min));
+  if (filters.mileage_max) filtered = filtered.lte("mileage_km", Number(filters.mileage_max));
+  if (filters.power_min) filtered = filtered.gte("power_ps", Number(filters.power_min));
+  if (filters.power_max) filtered = filtered.lte("power_ps", Number(filters.power_max));
+  if (filters.engine_cc_min) filtered = filtered.gte("engine_cc", Number(filters.engine_cc_min));
+  if (filters.engine_cc_max) filtered = filtered.lte("engine_cc", Number(filters.engine_cc_max));
+  return { query: filtered as unknown as T };
+}
+
+function priorityTargetFilter(target: (typeof EUROPE_CATALOG_MODEL_PRIORITIES)[number]) {
+  return homepageModelPostgrestFilter([target], { make: "make", models: ["model", "title"] });
+}
+
+async function readPriorityListings(client: ReturnType<typeof createSupabaseEuropePublicServerClient>, filters: MobileDeFilters) {
+  const perTarget = await Promise.all(EUROPE_CATALOG_MODEL_PRIORITIES.map(async (target) => {
+    const targetFilter = priorityTargetFilter(target);
+    if (!targetFilter) return [] as MobileDeListing[];
+    let query = client.from("mobile_de_catalog_public_listings").select(listingColumns).eq("transport_class", "CAR");
+    query = (await applyListingFilters(query, filters)).query;
+    const { data, error } = await query.or(targetFilter)
+      .order("source_updated_at", { ascending: false, nullsFirst: false })
+      .order("master_id", { ascending: true }).limit(1);
+    if (error) throw new Error(`Europe priority listing query failed: ${error.message}`);
+    return ((data ?? []) as unknown as Array<Record<string, unknown>>).map((row) => mapListing(row));
+  }));
+  const unique = [...new Map(perTarget.flat().map((listing) => [listing.master_id, listing])).values()];
+  return selectHomepagePriorityRows(unique, EUROPE_CATALOG_MODEL_PRIORITIES.length, EUROPE_CATALOG_MODEL_PRIORITIES, (listing) => ({ make: listing.make, modelFields: [listing.model, listing.title] }));
+}
+
+async function readCount(client: ReturnType<typeof createSupabaseEuropePublicServerClient>, filters: MobileDeFilters, transportClass?: "CAR" | "VAN") {
+  let query = client.from("mobile_de_catalog_public_listings").select("master_id", { count: "exact", head: true });
+  query = (await applyListingFilters(query, filters)).query;
+  if (transportClass) query = query.eq("transport_class", transportClass);
+  const { count, error } = await query;
+  if (error) throw new Error(`Europe Supabase count query failed: ${error.message}`);
+  return count ?? 0;
+}
+
 function mapListing(row: Record<string, unknown>, gallery?: Array<Record<string, unknown>>): MobileDeListing {
   const options = normalizeMobileDeOptions(row.options);
   const images = gallery?.map((item) => ({
@@ -136,28 +196,61 @@ export async function getSupabaseMobileDeListings(filters: MobileDeFilters): Pro
   const queryKey = normalizedQuery(filters);
   const offset = offsetFromCursor(filters.cursor, queryKey);
   const limit = Math.min(50, Math.max(1, Number(filters.limit) || 20));
-  let query = client.from("mobile_de_catalog_public_listings").select(listingColumns, { count: "exact" });
-
-  if (filters.make) query = applyMakeFilter(query, filters.make);
-  if (filters.model) {
-    const aliases = filters.make ? await matchingModelValues(filters.make, filters.model) : [];
-    query = aliases.length ? query.in("model", aliases) : query.ilike("model", literalIlikePattern(filters.model));
+  const sort = filters.sort || "priority";
+  if (sort === "priority") {
+    const [total, carCount, featured] = await Promise.all([
+      readCount(client, filters),
+      readCount(client, filters, "CAR"),
+      readPriorityListings(client, filters),
+    ]);
+    const featuredIds = new Set(featured.map((listing) => listing.master_id));
+    const carRestCount = Math.max(0, carCount - featuredIds.size);
+    const vanCount = Math.max(0, total - carCount);
+    const segments = [
+      { key: "featured" as const, count: featured.length },
+      { key: "cars" as const, count: carRestCount },
+      { key: "vans" as const, count: vanCount },
+    ];
+    const results: MobileDeListing[] = [];
+    let cursorOffset = offset;
+    let remaining = limit;
+    let segmentStart = 0;
+    for (const segment of segments) {
+      const segmentEnd = segmentStart + segment.count;
+      if (remaining > 0 && cursorOffset < segmentEnd) {
+        const localOffset = Math.max(0, cursorOffset - segmentStart);
+        const take = Math.min(remaining, segment.count - localOffset);
+        if (segment.key === "featured") results.push(...featured.slice(localOffset, localOffset + take));
+        if (segment.key === "cars" || segment.key === "vans") {
+          let pageQuery = client.from("mobile_de_catalog_public_listings").select(listingColumns)
+            .eq("transport_class", segment.key === "cars" ? "CAR" : "VAN");
+          pageQuery = (await applyListingFilters(pageQuery, filters)).query;
+          if (segment.key === "cars" && featuredIds.size) {
+            pageQuery = pageQuery.not("master_id", "in", `(${[...featuredIds].map((id) => `"${id.replace(/"/g, "\\\"")}"`).join(",")})`);
+          }
+          const { data, error } = await pageQuery
+            .order("source_updated_at", { ascending: false, nullsFirst: false })
+            .order("master_id", { ascending: true })
+            .range(localOffset, localOffset + take - 1);
+          if (error) throw new Error(`Europe priority page query failed: ${error.message}`);
+          results.push(...((data ?? []) as unknown as Array<Record<string, unknown>>).map((row) => mapListing(row)));
+        }
+        remaining -= take;
+        cursorOffset += take;
+      }
+      segmentStart = segmentEnd;
+    }
+    const nextOffset = offset + results.length;
+    const hasMore = nextOffset < total;
+    return {
+      api_version: "mobile-de-supabase/v1",
+      data: results,
+      page: { limit, has_more: hasMore, next_cursor: hasMore ? cursorFor(nextOffset, queryKey) : null },
+    };
   }
-  if (filters.fuel_type) query = query.in("fuel_type", mobileDeFilterAliases("fuel_type", filters.fuel_type));
-  if (filters.transmission) query = query.in("transmission", mobileDeFilterAliases("transmission", filters.transmission));
-  if (filters.drive) query = query.in("drive", mobileDeFilterAliases("drive", filters.drive));
-  if (filters.body_type) query = query.in("body_type", mobileDeFilterAliases("body_type", filters.body_type));
-  query = applyPriceFilter(query, filters);
-  if (filters.registration_year_min) query = query.gte("registration_year", Number(filters.registration_year_min));
-  if (filters.registration_year_max) query = query.lte("registration_year", Number(filters.registration_year_max));
-  if (filters.mileage_min) query = query.gte("mileage_km", Number(filters.mileage_min));
-  if (filters.mileage_max) query = query.lte("mileage_km", Number(filters.mileage_max));
-  if (filters.power_min) query = query.gte("power_ps", Number(filters.power_min));
-  if (filters.power_max) query = query.lte("power_ps", Number(filters.power_max));
-  if (filters.engine_cc_min) query = query.gte("engine_cc", Number(filters.engine_cc_min));
-  if (filters.engine_cc_max) query = query.lte("engine_cc", Number(filters.engine_cc_max));
 
-  const sort = filters.sort || "updated_desc";
+  let query = client.from("mobile_de_catalog_public_listings").select(listingColumns, { count: "exact" });
+  query = (await applyListingFilters(query, filters)).query;
   const sortBy: Record<string, { column: string; ascending: boolean }> = {
     price_asc: { column: filters.display_price_currency && filters.display_price_destination ? displayPriceColumn(filters.display_price_destination, filters.display_price_currency) : "price_amount", ascending: true },
     price_desc: { column: filters.display_price_currency && filters.display_price_destination ? displayPriceColumn(filters.display_price_destination, filters.display_price_currency) : "price_amount", ascending: false },
@@ -244,28 +337,7 @@ export async function getSupabaseMobileDeHomepageListings(limit = 12): Promise<M
 
 export async function getSupabaseMobileDeCount(filters: MobileDeFilters): Promise<number> {
   const client = createSupabaseEuropePublicServerClient();
-  let query = client.from("mobile_de_catalog_public_listings").select("master_id", { count: "exact", head: true });
-  if (filters.make) query = applyMakeFilter(query, filters.make);
-  if (filters.model) {
-    const aliases = filters.make ? await matchingModelValues(filters.make, filters.model) : [];
-    query = aliases.length ? query.in("model", aliases) : query.ilike("model", literalIlikePattern(filters.model));
-  }
-  if (filters.fuel_type) query = query.in("fuel_type", mobileDeFilterAliases("fuel_type", filters.fuel_type));
-  if (filters.transmission) query = query.in("transmission", mobileDeFilterAliases("transmission", filters.transmission));
-  if (filters.drive) query = query.in("drive", mobileDeFilterAliases("drive", filters.drive));
-  if (filters.body_type) query = query.in("body_type", mobileDeFilterAliases("body_type", filters.body_type));
-  query = applyPriceFilter(query, filters);
-  if (filters.registration_year_min) query = query.gte("registration_year", Number(filters.registration_year_min));
-  if (filters.registration_year_max) query = query.lte("registration_year", Number(filters.registration_year_max));
-  if (filters.mileage_min) query = query.gte("mileage_km", Number(filters.mileage_min));
-  if (filters.mileage_max) query = query.lte("mileage_km", Number(filters.mileage_max));
-  if (filters.power_min) query = query.gte("power_ps", Number(filters.power_min));
-  if (filters.power_max) query = query.lte("power_ps", Number(filters.power_max));
-  if (filters.engine_cc_min) query = query.gte("engine_cc", Number(filters.engine_cc_min));
-  if (filters.engine_cc_max) query = query.lte("engine_cc", Number(filters.engine_cc_max));
-  const { count, error } = await query;
-  if (error) throw new Error(`Europe Supabase count query failed: ${error.message}`);
-  return count ?? 0;
+  return readCount(client, filters);
 }
 
 export async function getSupabaseMobileDeListing(masterId: string): Promise<MobileDeListing | null> {

@@ -1,6 +1,6 @@
 import type { MobileDeFilters } from "./types";
 export const SORT_OPTIONS = [
-  ["updated_desc", "Сначала новые в базе"], ["price_asc", "Сначала дешевле"], ["price_desc", "Сначала дороже"],
+  ["priority", "Приоритетные легковые · разные марки"], ["updated_desc", "Сначала новые в базе"], ["price_asc", "Сначала дешевле"], ["price_desc", "Сначала дороже"],
   ["mileage_asc", "Сначала с меньшим пробегом"], ["mileage_desc", "Сначала с большим пробегом"], ["updated_asc", "Сначала давно обновлённые"],
 ] as const;
 export const FILTER_FIELDS = [["make","Марка"],["model","Модель"],["fuel_type","Топливо"],["transmission","Коробка передач"],["drive","Привод"],["body_type","Кузов"]] as const;
@@ -15,7 +15,7 @@ export type FilterValues = Partial<Record<keyof MobileDeFilters,string>>;
 export type FilterErrors = Partial<Record<keyof MobileDeFilters,string>>;
 export type FilterSearch = Record<string,string|string[]|undefined>;
 export function parseMobileDeFilters(search: FilterSearch) {
-  const filters: MobileDeFilters = {limit:"20",sort:"updated_desc"};
+  const filters: MobileDeFilters = {limit:"20",sort:"priority"};
   const errors: FilterErrors = {};
   const read=(key:keyof MobileDeFilters)=>{
     const value=search[key];
@@ -42,7 +42,7 @@ export function parseMobileDeFilters(search: FilterSearch) {
 export function mobileDeFilterParams(filters: MobileDeFilters, cursor?: string) {
   const params=new URLSearchParams();
   for(const [key] of [...FILTER_FIELDS,...RANGE_FIELDS]){const value=filters[key];if(value!==undefined&&value!=="")params.set(key,value);}
-  if(filters.sort&&filters.sort!=="updated_desc")params.set("sort",filters.sort);
+  if(filters.sort&&filters.sort!=="priority")params.set("sort",filters.sort);
   if(cursor)params.set("cursor",cursor);
   return params;
 }
