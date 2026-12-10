@@ -62,9 +62,10 @@ export function ChinaPriceCalculator({ skuId, initialDestination, initialCurrenc
   return <section className={styles.calculator} aria-label="Расчёт автомобиля под ключ">
     <DossierDestinationSelector initialDestination={initialDestination} initialCurrency={initialCurrency} />
     <div className="dossier-total">
-      <span>Предварительная цена под ключ</span>
+      <span>{quote?.totalRange ? "Диапазон предварительной цены под ключ" : "Предварительная цена под ключ"}</span>
       <strong>{total}</strong>
       <small>{destination === "ru" ? "с доставкой и оформлением в России" : "с доставкой и оформлением в Беларуси"}</small>
+      {quote?.totalRange && destination === "by" ? <small className={styles.rangeNote}>Пока известен только год регистрации. Пошлину и утильсбор уточним по документам автомобиля.</small> : null}
     </div>
     <details className="dossier-calculation" open>
       <summary><Calculator size={15} />Расчёт цены <span>⌄</span></summary>

@@ -1,3 +1,4 @@
 .calculator{margin:0}
 .error{background:#331f20;border:1px solid #673a3b;border-radius:5px;color:#ffb3aa;display:block!important;font-size:10px!important;line-height:1.45;margin:0!important;padding:10px 12px}
 .estimateNote{display:block!important}
+.rangeNote{line-height:1.45;margin-top:6px}

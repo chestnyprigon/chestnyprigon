@@ -107,7 +107,7 @@ export async function calculateChinaBelarusQuote(car: ChinaCatalogDetail): Promi
       { label: "Автомобиль", amount: round(priceUsd), currency: "USD" },
       { label: "Доставка до Хоргоса с пакетом", amount: CHINA_COMMERCIAL.deliveryToHorgosUsd, currency: "USD" },
       { label: "Доставка Хоргос — Минск", amount: CHINA_COMMERCIAL.horgosToDestinationUsd, currency: "USD" },
-      { label: "Комиссия за перевод (2%)", amount: round(commissionUsd), currency: "USD" },
+      { label: "Комиссия за перевод", amount: round(commissionUsd), currency: "USD" },
       { label: "Услуги компании", amount: CHINA_COMMERCIAL.serviceUsd, currency: "USD" },
       { label: "СВХ и декларант", amount: CHINA_COMMERCIAL.svhDeclarantEur, currency: "EUR" },
       { label: "Таможенная пошлина", amount: dutyMin === dutyMax ? dutyMin : null, currency: "EUR", range: dutyMin !== null && dutyMax !== null && dutyMin !== dutyMax ? [dutyMin, dutyMax] : undefined },
@@ -136,7 +136,7 @@ export async function calculateChinaRussiaQuote(car: ChinaCatalogDetail): Promis
     { label: "Автомобиль", amount: round(priceRub), currency: "RUB" },
     { label: "Доставка до Хоргоса с пакетом", amount: round(deliveryRub), currency: "RUB" },
     { label: "Доставка Хоргос — Москва", amount: round(onwardDeliveryRub), currency: "RUB" },
-    { label: "Комиссия за перевод (2%)", amount: round(commissionRub), currency: "RUB" },
+    { label: "Комиссия за перевод", amount: round(commissionRub), currency: "RUB" },
     { label: "Услуги компании", amount: round(serviceRub), currency: "RUB" },
     { label: "СВХ и декларант", amount: round(svhRub), currency: "RUB" },
   ];
