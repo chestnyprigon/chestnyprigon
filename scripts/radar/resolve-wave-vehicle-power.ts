@@ -31,7 +31,7 @@ function powertrainFor(fuel: string, hybrid: boolean, typeHint = "") {
   if (hybrid || /hybrid|(?:^|[^\p{L}\p{N}])(?:hev|phev)(?:$|[^\p{L}\p{N}])|하이브리드|가솔린\s*\+\s*전기|디젤\s*\+\s*전기/u.test(value)) {
     // An Encar trim such as "1.8 E" followed by Korean "하이브리드" is not
     // proof of a plug-in hybrid. Require explicit PHEV/plug-in or English E-Hybrid.
-    if (/phev|plug[ -]?in|플러그인|(?:^|[^\p{L}\p{N}])e[- ]?hybrid(?:$|[^\p{L}\p{N}])/u.test(value)
+    if (/phev|plug[ -]?in|플러그인|(?:^|[^\p{L}\p{N}])e[- ]?hybrid(?:$|[^\p{L}\p{N}])|(?:^|[^\p{L}\p{N}])e[- ]?performance(?:$|[^\p{L}\p{N}])/u.test(value)
         || /\bbmw\b.{0,32}\b(?:225e|330e|530e|745e|745le|m5)\b/u.test(value)
         // These Encar trims name Mercedes plug-in models by their e suffix,
         // without spelling out PHEV/plug-in in the fuel or badge fields.
