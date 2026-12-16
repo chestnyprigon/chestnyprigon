@@ -28,7 +28,7 @@ export const tksResultSchema = z.object({
     components: componentSchema, hybridDvsAboveElectric30Min: z.boolean().nullable(),
   }),
   customsValueRub: z.number(), dutyRub: z.number(), exciseRub: z.number(), vatRub: z.number(),
-  recyclingFeeRub: z.number(), customsProcessingFeeRub: z.number(), officialSubtotalRub: z.number(),
+  recyclingFeeRub: z.number(), recyclingFeeTariffYear: z.number().int().optional(), customsProcessingFeeRub: z.number(), officialSubtotalRub: z.number(),
   rates: rateSchema,
   powerContext: z.object({
     approvalState: z.string().optional(),

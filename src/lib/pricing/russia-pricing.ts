@@ -35,7 +35,7 @@ export type RussiaPriceResult = {
   totalRub: number;
   commercial: RussiaCommercialResult;
   rates: { rubPerUnit: Record<string, number>; effectiveDate: string; fetchedAt: string; source: string };
-  tks: { engine: string; rulesVersion: string; calculationDate: string; estimatedClearanceDate: string };
+  tks: { engine: string; rulesVersion: string; calculationDate: string; estimatedClearanceDate: string; recyclingFeeTariffYear?: number };
   power: {
     calculationPowerKw: number;
     calculationBasis: string;
@@ -52,6 +52,7 @@ export type RussiaPriceResult = {
     exciseRub: number;
     vatRub: number;
     recyclingFeeRub: number;
+    recyclingFeeTariffYear?: number;
     customsProcessingFeeRub: number;
     officialSubtotalRub: number;
     rulesVersion: string;
@@ -159,6 +160,7 @@ export function combineRussiaPrice(commercial: RussiaCommercialResult, tks: Vehi
     exciseRub: tks.exciseRub,
     vatRub: tks.vatRub,
     recyclingFeeRub: tks.recyclingFeeRub,
+    recyclingFeeTariffYear: tks.recyclingFeeTariffYear,
     customsProcessingFeeRub: tks.customsProcessingFeeRub,
     officialSubtotalRub: tks.officialSubtotalRub,
     rulesVersion: tks.rulesVersion,
@@ -170,7 +172,7 @@ export function combineRussiaPrice(commercial: RussiaCommercialResult, tks: Vehi
     totalRub: Math.round(commercial.subtotalRub + government.officialSubtotalRub),
     commercial,
     rates: tks.rates,
-    tks: { engine: tks.engine, rulesVersion: tks.rulesVersion, calculationDate: tks.calculationDate, estimatedClearanceDate: tks.estimatedClearanceDate },
+    tks: { engine: tks.engine, rulesVersion: tks.rulesVersion, calculationDate: tks.calculationDate, estimatedClearanceDate: tks.estimatedClearanceDate, recyclingFeeTariffYear: tks.recyclingFeeTariffYear },
     power: {
       calculationPowerKw: tks.power.calculationPowerKw,
       calculationBasis: tks.power.calculationBasis,
