@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Check, ChevronDown } from "lucide-react";
 import { CatalogNavigation } from "@/components/mobile-de/CatalogNavigation";
@@ -146,6 +147,7 @@ export default async function ChinaListingPage({
     inspection?.report_status || car.inspection_report_status;
   const reportLabel =
     inspectionLabel[reportStatus] || "Подробный отчёт осмотра не предоставлен";
+  const report = inspection?.reviewed_report_ru;
   return (
     <main className={catalogStyles.page}>
       <CatalogNavigation active="china" />
@@ -212,12 +214,57 @@ export default async function ChinaListingPage({
             <section className={styles.panel}>
               <h2>Осмотр и состояние</h2>
               <div className={styles.reportState}>
-                <b>{reportLabel}</b>
+                <b>{report ? "Подробный отчёт Dongchedi" : reportLabel}</b>
                 {inspection?.has_defect_imgs_evidence ||
                 car.has_defect_imgs_evidence ? (
                   <span className={styles.finding}>Есть фото замечаний</span>
                 ) : null}
               </div>
+              {report ? (
+                <div className={styles.inspectionReport}>
+                  <p className={styles.reportNotice}>{report.sourceNotice}</p>
+                  <div className={styles.reportTotals}>
+                    {report.date ? <div><span>Дата отчёта</span><b>{report.date}</b></div> : null}
+                    {report.totalChecks != null ? <div><span>Проверено пунктов</span><b>{report.totalChecks}</b></div> : null}
+                    {report.totalScore != null ? <div><span>Общая оценка</span><b>{report.totalScore} / 10</b></div> : null}
+                    <div><span>Замечаний в отчёте</span><b>{report.remarks}</b></div>
+                  </div>
+                  <h3>Результаты по разделам</h3>
+                  <div className={styles.inspectionSections}>
+                    {report.sections.map((section) => (
+                      <article key={section.name}>
+                        <strong>{section.name}</strong>
+                        <div>
+                          {section.passed != null ? <span>Без замечаний: <b>{section.passed}</b></span> : null}
+                          {section.repaired != null && section.repaired > 0 ? <span>Устранено: <b>{section.repaired}</b></span> : null}
+                          {section.remarks != null ? <span>Замечания: <b>{section.remarks}</b></span> : null}
+                          {section.score != null ? <span>Оценка: <b>{section.score} / 10</b></span> : null}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                  {report.battery ? (
+                    <div className={styles.batteryReport}>
+                      <h3>Проверка батареи</h3>
+                      <p>Оценка состояния: <b>{report.battery.score}%</b></p>
+                      {report.battery.categories.map((item) => <span key={item.name}>{item.name}: <b>{item.score}%</b></span>)}
+                    </div>
+                  ) : null}
+                  {report.evidencePhotos.length ? (
+                    <>
+                      <h3>Фотографии замечаний</h3>
+                      <div className={styles.reportPhotos}>
+                        {report.evidencePhotos.map((photo, index) => (
+                          <a href={photo.url} target="_blank" rel="noreferrer" key={`${photo.url}-${index}`} aria-label={`${photo.category}, фото ${index + 1}`}>
+                            <Image src={photo.url} alt={photo.category} width={320} height={220} unoptimized />
+                            <span>{photo.category}</span>
+                          </a>
+                        ))}
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
             </section>
           </div>
         </div>

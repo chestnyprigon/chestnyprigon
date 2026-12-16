@@ -8,6 +8,7 @@ import type {
   ChinaCatalogFilters,
   ChinaCatalogListing,
   ChinaCatalogPage,
+  ChinaInspectionSummary,
 } from "./types";
 import type { Offer } from "./turnkey-pricing";
 
@@ -294,13 +295,13 @@ async function getSupabaseChinaListingUncached(
   const client = createSupabasePublicServerClient();
   const { data: raw, error } = await client
     .from("china_catalog_public_listings")
-    .select(LISTING_COLUMNS)
+    .select(`${LISTING_COLUMNS},reviewed_report_ru`)
     .eq("sku_id", skuId)
     .maybeSingle();
   if (error)
     throw new Error(`China catalogue detail query failed: ${error.message}`);
   if (!raw) return null;
-  const row = raw as unknown as PublicListing;
+  const row = raw as unknown as PublicListing & { reviewed_report_ru: ChinaInspectionSummary["reviewed_report_ru"] };
 
   const [offers, imagesResult, optionsResult] = await Promise.all([
     readOffers([skuId]),
@@ -347,6 +348,7 @@ async function getSupabaseChinaListingUncached(
           source_notice_ru:
             row.inspection_source_notice ||
             "Статус отчёта не подтверждает отсутствие повреждений.",
+          reviewed_report_ru: row.reviewed_report_ru,
         }
       : null,
     source_last_checked_at: row.source_checked_at,
@@ -355,7 +357,7 @@ async function getSupabaseChinaListingUncached(
 
 const getCachedSupabaseChinaListing = unstable_cache(
   async (skuId: string) => getSupabaseChinaListingUncached(skuId),
-  ["china-catalog-listing-detail-v5-offers"],
+  ["china-catalog-listing-detail-v6-inspection-report"],
   { revalidate: 60 },
 );
 

@@ -100,6 +100,18 @@ export type ChinaInspectionSummary = {
   report_date_raw: string | null;
   has_defect_imgs_evidence: boolean;
   source_notice_ru: string;
+  reviewed_report_ru: {
+    version: number;
+    provider: string;
+    date: string | null;
+    totalChecks: number | null;
+    totalScore: number | null;
+    remarks: number;
+    sections: { name: string; passed?: number; repaired?: number; remarks?: number; score?: number; photoCount?: number }[];
+    evidencePhotos: { category: string; url: string }[];
+    sourceNotice: string;
+    battery?: { score: number; categories: { name: string; score: number }[] };
+  } | null;
 };
 
 export type ChinaCatalogDetail = ChinaCatalogListing & {

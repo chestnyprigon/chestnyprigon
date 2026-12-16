@@ -296,7 +296,7 @@ export type Database = {
           primary_image_url: string | null; photos_count: number; source_checked_at: string; source_first_seen_at: string | null;
           source_last_seen_at: string | null; inspection_report_status: string | null; inspection_display_label: string | null;
           inspection_source_provider: string | null; inspection_report_date: string | null; has_defect_imgs_evidence: boolean | null;
-          inspection_source_notice: string | null; has_reviewed_inspection_details: boolean;
+          inspection_source_notice: string | null; has_reviewed_inspection_details: boolean; reviewed_report_ru: Json | null;
         };
         Relationships: [];
       };
