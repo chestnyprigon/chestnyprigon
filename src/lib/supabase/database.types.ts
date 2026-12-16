@@ -3,6 +3,7 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      china_offers: { Row: import("../china/turnkey-pricing").Offer; Insert: never; Update: never; Relationships: [] };
       leads: {
         Row: {
           id: string;
@@ -321,6 +322,7 @@ export type Database = {
         Args: { p_make?: string | null };
         Returns: Json;
       };
+      china_search: { Args: { f: Json }; Returns: Json };
       get_china_catalog_facets: {
         Args: { p_brand?: string | null };
         Returns: Json;

@@ -152,7 +152,7 @@ function modelYearRegistration(date: string | null | undefined, year: number | n
   return { modelYear: year ?? undefined };
 }
 
-function estimatedPower(vehicle: CatalogVehicle): NonNullable<VehiclePowerTksInput["vehicle"]["power"]> {
+export function estimatedPower(vehicle: Omit<CatalogVehicle, "source" | "currency" | "price"> & { source: string; price?: number; currency?: string }): NonNullable<VehiclePowerTksInput["vehicle"]["power"]> {
   const propulsion = powertrainFor(vehicle.fuelType);
   const confidence = ["CONFIRMED", "PROBABLE", "ESTIMATED"].includes(vehicle.powerConfidence?.toUpperCase() ?? "")
     ? vehicle.powerConfidence!.toUpperCase() as "CONFIRMED" | "PROBABLE" | "ESTIMATED"

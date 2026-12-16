@@ -50,3 +50,5 @@
   .resultsSummary .sortControl select { width: 100%; }
   .turnkeyPrice>span{font-size:8px}.turnkeyPrice>strong{font-size:clamp(13px,4vw,18px)}
 }
+
+.turnkeyPrice small{font-size:12px;color:#a6b9c6;line-height:1.35}.turnkeyPrice strong{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.turnkeyPrice{max-width:100%;overflow-wrap:anywhere}

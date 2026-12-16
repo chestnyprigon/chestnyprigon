@@ -1,4 +1,5 @@
 export type ChinaCatalogFilters = {
+  priceKey?: string;
   query?: string;
   brand?: string;
   model?: string;
@@ -17,12 +18,13 @@ export type ChinaCatalogFilters = {
   drive?: string;
   bodyType?: string;
   priceClass?: "fixed_cash_price" | "cash_price_negotiable";
-  inspectionReport?: "with" | "without";
+  inspectionReport?: "with" | "partner" | "without";
   sort?: "newest" | "price-asc" | "price-desc" | "mileage-asc";
   page?: number;
 };
 
 export type ChinaCatalogListing = {
+  offer?: import("./turnkey-pricing").Offer;
   sku_id: string;
   source_url: string;
   brand_en: string;

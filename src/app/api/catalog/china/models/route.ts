@@ -1,15 +1,17 @@
-import { getChinaCatalogFacets } from "@/lib/china/catalog";
-
+import { parseParams } from "@/lib/china/filters";
+import { searchChina } from "@/lib/china/supabase-catalog";
+import { priceKey } from "@/lib/china/turnkey-pricing";
 export async function GET(request: Request) {
-  const brand = new URL(request.url).searchParams.get("brand")?.trim();
-  if (!brand || brand.length > 100 || /[\u0000-\u001f]/u.test(brand)) {
-    return Response.json({ error: "Выберите марку." }, { status: 400 });
-  }
-
-  try {
-    const { models } = await getChinaCatalogFacets(brand);
-    return Response.json({ models });
-  } catch {
-    return Response.json({ error: "Список моделей временно недоступен." }, { status: 503 });
-  }
+  const params = Object.fromEntries(new URL(request.url).searchParams);
+  const { filters, errors } = parseParams(params);
+  if (errors.length) return Response.json({ errors }, { status: 400 });
+  const c = params.currency;
+  const { facets, total } = await searchChina({
+    ...filters,
+    priceKey: priceKey(
+      params.destination === "ru" ? "ru" : "by",
+      c === "RUB" || c === "EUR" || c === "BYN" ? c : "USD",
+    ),
+  });
+  return Response.json({ facets, total, models: facets.models });
 }

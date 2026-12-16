@@ -23,7 +23,8 @@ import { formatRussiaTotal } from "@/lib/pricing/russia-pricing";
 import { russiaPriceStateLabel } from "@/lib/pricing/russia-price-snapshot-state";
 import { getChinaCatalogPage } from "@/lib/china/catalog";
 import type { ChinaCatalogListing } from "@/lib/china/types";
-import { ChinaCatalogPriceProvider, ChinaCatalogTurnkeyPrice } from "@/components/china/ChinaCatalogTurnkeyPrices";
+import { ChinaCatalogImage } from "@/components/china/ChinaCatalogImage";
+import { ChinaCatalogTurnkeyPrice } from "@/components/china/ChinaCatalogTurnkeyPrices";
 
 const cardLimit = 12;
 const distance = new Intl.NumberFormat("ru-RU");
@@ -33,6 +34,7 @@ type ShowcaseCard = {
   href: string;
   image: string | null;
   imageAlt: string;
+  gallery?:string[];
   eyebrow?: string;
   title: string;
   details: string;
@@ -116,7 +118,7 @@ function ShowcaseSection({ id, country, href, action, destination, currency, car
     </div>
     {cards.length ? <div className="home-showcase-grid">{cards.map((card) => <article className="home-showcase-card" key={card.id}>
       <Link className="home-showcase-image" href={card.href} aria-label={`Открыть ${card.title}`}>
-        {card.image ? <Image src={card.image} alt={card.imageAlt} fill sizes="(max-width: 700px) 78vw, (max-width: 1100px) 33vw, 25vw" unoptimized /> : <span className="home-showcase-no-image">Фото появится позже</span>}
+        {card.gallery ? <ChinaCatalogImage src={card.image??null} fallbackSrcs={card.gallery} alt={card.imageAlt}/> : card.image ? <Image src={card.image} alt={card.imageAlt} fill sizes="(max-width: 700px) 78vw, (max-width: 1100px) 33vw, 25vw" unoptimized /> : <span className="home-showcase-no-image">Фото появится позже</span>}
         {card.eyebrow ? <span className="home-showcase-badge">{card.eyebrow}</span> : null}
       </Link>
       <div className="home-showcase-card-body"><h3><Link href={card.href}>{card.title}</Link></h3><p>{card.details || "Характеристики в карточке автомобиля"}{card.power ? <> · {card.power} <InfoTooltip label="Об источнике данных о мощности">Мощность указана по открытым источникам и может отличаться. Уточните у продавца.</InfoTooltip></> : null}</p>{card.history ? <p className={`home-showcase-history ${card.history.startsWith("Страховые случаи") ? "is-alert" : card.history.startsWith("Без ДТП") ? "is-clear" : "is-neutral"}`}>{card.history}</p> : null}<footer><span>{card.priceNode ?? (card.price ? <CatalogPrice price={card.price} info={card.priceInfo} /> : null)}</span><Link href={card.href} aria-label={`Подробнее: ${card.title}`}>Подробнее <span aria-hidden="true">→</span></Link></footer></div>
@@ -199,11 +201,11 @@ function chinaCard(car: ChinaCatalogListing, destination: "by" | "ru", currency:
   return {
     id: car.sku_id,
     href,
-    image: car.main_photo_url,
+    image: car.main_photo_url, gallery:car.gallery_photo_urls,
     imageAlt: title,
     title,
     details: [car.registration_year, car.mileage_km != null ? `${distance.format(car.mileage_km)} км` : null, car.fuel_ru, car.power_hp ? `${formatPowerPs(car.power_hp)} л. с.` : null].filter(Boolean).join(" · ") + location,
-    priceNode: <ChinaCatalogTurnkeyPrice skuId={car.sku_id} currency={currency} />,
+    priceNode: <ChinaCatalogTurnkeyPrice offer={car.offer} destination={destination} currency={currency} />,
   };
 }
 
@@ -216,9 +218,8 @@ async function ChinaShowcase({ destination, currency }: { destination: "by" | "r
     console.error("[home-showcase] China catalogue unavailable", error instanceof Error ? error.message : "Unknown error");
   }
   const cards = listings.map((listing) => chinaCard(listing, destination, currency));
-  return <ChinaCatalogPriceProvider skuIds={listings.map((listing) => listing.sku_id)} destination={destination} currency={currency}>
-    <ShowcaseSection id="catalog-china" country="Каталог Китая" href="/catalog/china" action="Все автомобили из Китая" destination={destination} currency={currency} cards={cards} />
-  </ChinaCatalogPriceProvider>;
+  return <ShowcaseSection id="catalog-china" country="Каталог Китая" href="/catalog/china" action="Все автомобили из Китая" destination={destination} currency={currency} cards={cards} />
+  ;
 }
 
 export function HomeCatalogShowcase({ destination = "by", currency = "USD" }: { destination?: "by" | "ru"; currency?: "USD" | "BYN" | "RUB" | "EUR" } = {}) {

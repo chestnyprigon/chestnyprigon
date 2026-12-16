@@ -4,7 +4,7 @@ import type { ChinaCatalogDetail, ChinaCatalogFacets, ChinaCatalogFilters, China
 function backend() {
   if (process.env.NODE_ENV === "production") return "supabase" as const;
   const configured = process.env.CHINA_CATALOG_BACKEND?.trim();
-  return configured === "supabase" ? "supabase" as const : "local" as const;
+  return configured !== "local" ? "supabase" as const : "local" as const;
 }
 
 export async function getChinaCatalogPage(filters: ChinaCatalogFilters): Promise<ChinaCatalogPage> {
