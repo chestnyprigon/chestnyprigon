@@ -52,3 +52,6 @@
 }
 
 .turnkeyPrice small{font-size:12px;color:#a6b9c6;line-height:1.35}.turnkeyPrice strong{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.turnkeyPrice{max-width:100%;overflow-wrap:anywhere}
+/* Match the shared Korea/Europe price hierarchy on China catalogue cards. */
+.turnkeyPrice>strong{align-items:baseline;display:flex;flex-wrap:wrap;font-size:clamp(20px,1.7vw,25px);gap:5px;line-height:1.18;white-space:normal}.turnkeyPrice>strong>span{white-space:nowrap}.turnkeyPrice>small{font-size:14px;line-height:1.2;white-space:nowrap}
+@media(max-width:620px){.turnkeyPrice>strong{font-size:clamp(19px,5vw,23px)}.turnkeyPrice>small{font-size:13px}}

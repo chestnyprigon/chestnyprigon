@@ -22,7 +22,7 @@ export function ChinaCatalogTurnkeyPrice({
   return (
     <div className={styles.turnkeyPrice}>
       <strong>
-        {amount}{" "}
+        <span>{amount}</span>{" "}
         <InfoTooltip label="О предварительной цене">
           {notice(offer.quote.full)}
         </InfoTooltip>

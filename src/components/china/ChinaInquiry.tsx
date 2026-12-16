@@ -24,16 +24,18 @@ export function ChinaInquiry({
   currency,
   destination: initialDestination,
   offer,
+  preferential = true,
 }: {
   car: InquiryVehicle;
   title: string;
   currency: "USD" | "BYN" | "RUB" | "EUR";
   destination: "by" | "ru";
   offer: Offer;
+  preferential?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const destination = initialDestination.toUpperCase();
-  const displayPrice = display(offer, initialDestination, currency);
+  const displayPrice = display(offer, initialDestination, currency, preferential);
   const action = offer.quote.full ? "Оставить заявку" : "Получить расчёт";
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -72,7 +74,8 @@ export function ChinaInquiry({
             source: "China",
             destination,
             includesGovernment: offer.quote.full,
-            lines: lines(offer, initialDestination, currency),
+            lines: lines(offer, initialDestination, currency, preferential),
+            preferential,
             rateDate: offer.quote.date,
             sourcePriceCny: car.price_cny,
             displayPrice,

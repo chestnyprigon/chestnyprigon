@@ -357,7 +357,7 @@ async function getSupabaseChinaListingUncached(
 
 const getCachedSupabaseChinaListing = unstable_cache(
   async (skuId: string) => getSupabaseChinaListingUncached(skuId),
-  ["china-catalog-listing-detail-v6-inspection-report"],
+  ["china-catalog-listing-detail-v7-benefit-quotes"],
   { revalidate: 60 },
 );
 

@@ -5,8 +5,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { CatalogNavigation } from "@/components/mobile-de/CatalogNavigation";
 import { ChinaGallery } from "@/components/china/ChinaGallery";
 import { InspectionPhotoGallery } from "@/components/china/InspectionPhotoGallery";
-import { ChinaInquiry } from "@/components/china/ChinaInquiry";
-import { ChinaPriceCalculator } from "@/components/china/ChinaPriceCalculator";
+import { ChinaPricePanel } from "@/components/china/ChinaPricePanel";
 import { formatKm, getChinaCatalogListing } from "@/lib/china/catalog";
 import { readCalculationPreference } from "@/lib/pricing/country-preference";
 import { getChinaEngineDisplacementCc } from "@/lib/china/engine-displacement";
@@ -173,12 +172,10 @@ export default async function ChinaListingPage({
                 Оригинал ↗
               </a>
             </div>
-            <ChinaPriceCalculator
+            <ChinaPricePanel
               offer={car.offer}
               destination={preference.destination}
               currency={preference.currency}
-            />
-            <ChinaInquiry
               car={{
                 main_photo_url: car.main_photo_url,
                 trim_en: car.trim_en,
@@ -190,9 +187,6 @@ export default async function ChinaListingPage({
                 price_type_ru: car.price_type_ru,
               }}
               title={title}
-              currency={preference.currency}
-              destination={preference.destination}
-              offer={car.offer}
             />
           </aside>
           <div className={styles.mainColumn}>

@@ -1,4 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
+import dotenv from "dotenv";
+dotenv.config({ path: ".env.local" });
 import { fetchCbrRates } from "../../src/lib/pricing/cbr-rates";
 import { fetchNbrbChinaRates } from "../../src/lib/pricing/nbrb-rates";
 import {
@@ -174,6 +176,29 @@ async function refresh() {
           ],
           ["Таможенное оформление", 40 * eur],
         );
+        const standardDuty = customsDutyEur({
+          ageBand,
+          priceEur: price / eur,
+          engineCc: c.displacement_cc,
+          preferential: false,
+        });
+        if (!standardDuty) throw Error(c.sku_id);
+        quote.byWithoutPreferential = [
+          ["Автомобиль", price],
+          ["Доставка до Хоргоса с пакетом", 1650],
+          ["Доставка Хоргос — Минск", 2500],
+          ["Комиссия", price * 0.02],
+          ["Услуги компании", 500],
+          ["СВХ и декларант", 150 * eur],
+          ["Таможенная пошлина", standardDuty * eur],
+          [
+            "Утилизационный сбор",
+            (ageBand === "up_to_three_years"
+              ? profile.recyclingFeeByn.upToThreeYears
+              : profile.recyclingFeeByn.overThreeYears) / by.usdByn,
+          ],
+          ["Таможенное оформление", 40 * eur],
+        ];
       }
     }
     const sum = (rows: Quote["by"]) => rows.reduce((s, [, n]) => s + n, 0);
