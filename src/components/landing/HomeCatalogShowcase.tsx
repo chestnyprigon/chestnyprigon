@@ -1,7 +1,7 @@
 import { fetchCbrRates, type RubExchangeRates } from "@/lib/pricing/cbr-rates";
 import { CatalogPrice } from "@/components/catalog/CatalogPrice";
 import { vehicleDisplayName } from "@/lib/mobile-de/models";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { CatalogCar } from "@/data/cars";
@@ -21,6 +21,9 @@ import { formatPowerPs } from "@/lib/format/power";
 import { loadRussiaPriceSnapshots } from "@/lib/pricing/russia-price-snapshots";
 import { formatRussiaTotal } from "@/lib/pricing/russia-pricing";
 import { russiaPriceStateLabel } from "@/lib/pricing/russia-price-snapshot-state";
+import { getChinaCatalogPage } from "@/lib/china/catalog";
+import type { ChinaCatalogListing } from "@/lib/china/types";
+import { ChinaCatalogPriceProvider, ChinaCatalogTurnkeyPrice } from "@/components/china/ChinaCatalogTurnkeyPrices";
 
 const cardLimit = 12;
 const distance = new Intl.NumberFormat("ru-RU");
@@ -35,7 +38,8 @@ type ShowcaseCard = {
   details: string;
   history?: string;
   power?: string;
-  price: string;
+  price?: string;
+  priceNode?: ReactNode;
   priceInfo?: string;
 };
 
@@ -115,7 +119,7 @@ function ShowcaseSection({ id, country, href, action, destination, currency, car
         {card.image ? <Image src={card.image} alt={card.imageAlt} fill sizes="(max-width: 700px) 78vw, (max-width: 1100px) 33vw, 25vw" unoptimized /> : <span className="home-showcase-no-image">Фото появится позже</span>}
         {card.eyebrow ? <span className="home-showcase-badge">{card.eyebrow}</span> : null}
       </Link>
-      <div className="home-showcase-card-body"><h3><Link href={card.href}>{card.title}</Link></h3><p>{card.details || "Характеристики в карточке автомобиля"}{card.power ? <> · {card.power} <InfoTooltip label="Об источнике данных о мощности">Мощность указана по открытым источникам и может отличаться. Уточните у продавца.</InfoTooltip></> : null}</p>{card.history ? <p className={`home-showcase-history ${card.history.startsWith("Страховые случаи") ? "is-alert" : card.history.startsWith("Без ДТП") ? "is-clear" : "is-neutral"}`}>{card.history}</p> : null}<footer><span>{card.price && <CatalogPrice price={card.price} info={card.priceInfo} />}</span><Link href={card.href} aria-label={`Подробнее: ${card.title}`}>Подробнее <span aria-hidden="true">→</span></Link></footer></div>
+      <div className="home-showcase-card-body"><h3><Link href={card.href}>{card.title}</Link></h3><p>{card.details || "Характеристики в карточке автомобиля"}{card.power ? <> · {card.power} <InfoTooltip label="Об источнике данных о мощности">Мощность указана по открытым источникам и может отличаться. Уточните у продавца.</InfoTooltip></> : null}</p>{card.history ? <p className={`home-showcase-history ${card.history.startsWith("Страховые случаи") ? "is-alert" : card.history.startsWith("Без ДТП") ? "is-clear" : "is-neutral"}`}>{card.history}</p> : null}<footer><span>{card.priceNode ?? (card.price ? <CatalogPrice price={card.price} info={card.priceInfo} /> : null)}</span><Link href={card.href} aria-label={`Подробнее: ${card.title}`}>Подробнее <span aria-hidden="true">→</span></Link></footer></div>
     </article>)}</div> : <div className="home-showcase-empty">Сейчас подборка обновляется. Откройте каталог, чтобы посмотреть все объявления.</div>}
     <div className="home-showcase-mobile-action"><Link className="premium-button secondary" href={`${href}?destination=${destination}&currency=${currency}`}>{action} <span aria-hidden="true">→</span></Link></div>
   </section>;
@@ -181,9 +185,46 @@ async function EuropeShowcase({ destination, currency }: { destination: "by" | "
   return <ShowcaseSection id="catalog-europe" country="Каталог Европы" href="/catalog/europe" action="Все автомобили из Европы" destination={destination} currency={currency} cards={cards} />;
 }
 
+const CHINA_HOMEPAGE_MODELS = [
+  { brand: "Volkswagen", model: "T-Roc" },
+  { brand: "Volkswagen", model: "Tiguan L" },
+  { brand: "Volkswagen", model: "Passat" },
+  { brand: "Geely", model: "Monjaro" },
+] as const;
+
+function chinaCard(car: ChinaCatalogListing, destination: "by" | "ru", currency: "USD" | "BYN" | "RUB" | "EUR"): ShowcaseCard {
+  const title = car.title_latin || [car.brand_en, car.model_name_latin, car.registration_year].filter(Boolean).join(" ");
+  const location = car.city_ru ? ` · ${car.city_ru}` : "";
+  const href = `/catalog/china/${encodeURIComponent(car.sku_id)}?destination=${destination}&currency=${currency}`;
+  return {
+    id: car.sku_id,
+    href,
+    image: car.main_photo_url,
+    imageAlt: title,
+    title,
+    details: [car.registration_year, car.mileage_km != null ? `${distance.format(car.mileage_km)} км` : null, car.fuel_ru, car.power_hp ? `${formatPowerPs(car.power_hp)} л. с.` : null].filter(Boolean).join(" · ") + location,
+    priceNode: <ChinaCatalogTurnkeyPrice skuId={car.sku_id} currency={currency} />,
+  };
+}
+
+async function ChinaShowcase({ destination, currency }: { destination: "by" | "ru"; currency: "USD" | "BYN" | "RUB" | "EUR" }) {
+  let listings: ChinaCatalogListing[] = [];
+  try {
+    const groups = await Promise.all(CHINA_HOMEPAGE_MODELS.map(({ brand, model }) => getChinaCatalogPage({ brand, model, sort: "newest", page: 1 })));
+    listings = groups.flatMap((group) => group.items.slice(0, 3));
+  } catch (error) {
+    console.error("[home-showcase] China catalogue unavailable", error instanceof Error ? error.message : "Unknown error");
+  }
+  const cards = listings.map((listing) => chinaCard(listing, destination, currency));
+  return <ChinaCatalogPriceProvider skuIds={listings.map((listing) => listing.sku_id)} destination={destination} currency={currency}>
+    <ShowcaseSection id="catalog-china" country="Каталог Китая" href="/catalog/china" action="Все автомобили из Китая" destination={destination} currency={currency} cards={cards} />
+  </ChinaCatalogPriceProvider>;
+}
+
 export function HomeCatalogShowcase({ destination = "by", currency = "USD" }: { destination?: "by" | "ru"; currency?: "USD" | "BYN" | "RUB" | "EUR" } = {}) {
   return <div className="home-showcases" id="catalog-directions">
     <Suspense fallback={<ShowcaseSkeleton country="Каталог Южной Кореи" />}><KoreaShowcase destination={destination} currency={currency} /></Suspense>
     <Suspense fallback={<ShowcaseSkeleton country="Каталог Европы" />}><EuropeShowcase destination={destination} currency={currency} /></Suspense>
+    <Suspense fallback={<ShowcaseSkeleton country="Каталог Китая" />}><ChinaShowcase destination={destination} currency={currency} /></Suspense>
   </div>;
 }

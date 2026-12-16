@@ -16,7 +16,7 @@ const quoteFor = unstable_cache(async (skuId: string, destination: Destination) 
   if (!car) return null;
   const quote = destination === "BY" ? await calculateChinaBelarusQuote(car) : await calculateChinaRussiaQuote(car);
   return quote.complete && quote.total !== null ? quote.total : null;
-}, ["china-catalog-turnkey-price-v1"], { revalidate: 1_800 });
+}, ["china-catalog-turnkey-price-v2"], { revalidate: 1_800 });
 
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 10;
