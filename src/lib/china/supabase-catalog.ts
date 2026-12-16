@@ -137,7 +137,7 @@ async function getSupabaseChinaFacetsUncached(brand?: string) {
 
 const getCachedSupabaseChinaFacets = unstable_cache(
   async (brand: string) => getSupabaseChinaFacetsUncached(brand || undefined),
-  ["china-catalog-facets-v2-no-bev"],
+  ["china-catalog-facets-v3-mercedes"],
   { revalidate: 300 },
 );
 
@@ -194,7 +194,7 @@ async function getSupabaseChinaListingsUncached(filters: ChinaCatalogFilters): P
 
 const getCachedSupabaseChinaListings = unstable_cache(
   async (filters: ChinaCatalogFilters) => getSupabaseChinaListingsUncached(filters),
-  ["china-catalog-listings-v2-no-bev"],
+  ["china-catalog-listings-v3-mercedes"],
   { revalidate: 60 },
 );
 
