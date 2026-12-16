@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Check, ChevronDown } from "lucide-react";
 import { CatalogNavigation } from "@/components/mobile-de/CatalogNavigation";
 import { ChinaGallery } from "@/components/china/ChinaGallery";
+import { InspectionPhotoGallery } from "@/components/china/InspectionPhotoGallery";
 import { ChinaInquiry } from "@/components/china/ChinaInquiry";
 import { ChinaPriceCalculator } from "@/components/china/ChinaPriceCalculator";
 import { formatKm, getChinaCatalogListing } from "@/lib/china/catalog";
@@ -250,19 +250,7 @@ export default async function ChinaListingPage({
                       {report.battery.categories.map((item) => <span key={item.name}>{item.name}: <b>{item.score}%</b></span>)}
                     </div>
                   ) : null}
-                  {report.evidencePhotos.length ? (
-                    <>
-                      <h3>Фотографии замечаний</h3>
-                      <div className={styles.reportPhotos}>
-                        {report.evidencePhotos.map((photo, index) => (
-                          <a href={photo.url} target="_blank" rel="noreferrer" key={`${photo.url}-${index}`} aria-label={`${photo.category}, фото ${index + 1}`}>
-                            <Image src={photo.url} alt={photo.category} width={320} height={220} unoptimized />
-                            <span>{photo.category}</span>
-                          </a>
-                        ))}
-                      </div>
-                    </>
-                  ) : null}
+                  <InspectionPhotoGallery photos={report.evidencePhotos} />
                 </div>
               ) : null}
             </section>

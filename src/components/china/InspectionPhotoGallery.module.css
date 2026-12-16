@@ -1,0 +1,25 @@
+.root{border:1px solid #203747;border-radius:8px;margin-top:18px;overflow:hidden}
+.root>summary,.section>summary{align-items:center;color:#edf2f4;cursor:pointer;display:flex;justify-content:space-between;list-style:none}
+.root>summary::-webkit-details-marker,.section>summary::-webkit-details-marker{display:none}
+.rootSummary{background:#091722;min-height:62px;padding:12px 15px}
+.rootSummary>span,.section>summary>span{display:grid;gap:4px}
+.rootSummary b{font-size:13px}.rootSummary small,.section small{color:#9caab4;font-size:10px;font-weight:400}
+.rootSummary>svg,.section>summary>svg{color:#bac7ce;transition:transform .18s ease}
+.root[open]>.rootSummary>svg,.section[open]>summary>svg{transform:rotate(180deg)}
+.sections{border-top:1px solid #20313d;padding:10px}
+.section{border:1px solid #20313d;border-radius:7px;margin:0 0 8px;overflow:hidden}
+.section:last-child{margin-bottom:0}
+.section>summary{background:#0e1f2b;font-size:11px;font-weight:650;min-height:48px;padding:9px 12px}
+.gallery{padding:10px}
+.hero{aspect-ratio:1.5;background:#06111b;border-radius:6px;overflow:hidden;position:relative;touch-action:pan-y}
+.hero>a,.hero img{display:block;height:100%;width:100%}
+.hero img{object-fit:contain}
+.arrow{align-items:center;background:#06111bd9;border:1px solid #fff4;border-radius:50%;color:#fff;cursor:pointer;display:flex;height:40px;justify-content:center;position:absolute;top:50%;transform:translateY(-50%);width:40px}
+.arrow:hover{background:#173144}.previous{left:10px}.next{right:10px}
+.counter{background:#06111bcc;border-radius:4px;bottom:9px;color:#fff;font-size:10px;padding:5px 7px;position:absolute;right:9px}
+.thumbnails{display:flex;gap:7px;margin-top:8px;overflow-x:auto;padding:2px 1px 5px;scrollbar-width:thin;touch-action:pan-x}
+.thumbnails button{background:#06111b;border:1px solid #203747;border-radius:5px;cursor:pointer;flex:0 0 78px;height:54px;overflow:hidden;padding:0}
+.thumbnails button[aria-current=true]{border:2px solid #e84239}
+.thumbnails img{display:block;height:100%;object-fit:cover;width:100%}
+@media(max-width:620px){.arrow{display:none}.sections{padding:8px}.gallery{padding:8px}.hero{aspect-ratio:1.22}.thumbnails button{flex-basis:66px;height:47px}}
+@media(prefers-reduced-motion:reduce){.rootSummary>svg,.section>summary>svg{transition:none}}
