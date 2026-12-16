@@ -86,6 +86,34 @@ export const powerRecordSchema = z.object({
   updatedAt: z.string(),
 }).passthrough();
 
+const tksSourceReferenceKeys = new Set([
+  "sourceId", "id", "provider", "source", "sourceName", "sourceType", "title",
+  "url", "sourceUrl", "uri", "recordId", "observedAt", "retrievedAt",
+  "evidenceTier", "confidence", "reference",
+]);
+
+/**
+ * Evidence can contain full scraped pages or large raw payloads. Keep the
+ * durable PowerRecord untouched in our cache, but send only compact provenance
+ * references to TKS. The contract still receives component measurements,
+ * origin, revision, fingerprint, and source URLs for auditability.
+ */
+export function compactPowerRecordForTks(record: Record<string, unknown>): Record<string, unknown> {
+  const parsed = powerRecordSchema.parse(record);
+  const sources = parsed.sources.slice(0, 12).map((source) => {
+    if (typeof source === "string") return source.slice(0, 300);
+    if (!source || typeof source !== "object" || Array.isArray(source)) return { reference: "source evidence omitted" };
+    const compact: Record<string, string | number | boolean | null> = {};
+    for (const [key, value] of Object.entries(source)) {
+      if (!tksSourceReferenceKeys.has(key)) continue;
+      if (typeof value === "string") compact[key] = value.slice(0, 500);
+      else if (typeof value === "number" || typeof value === "boolean" || value === null) compact[key] = value;
+    }
+    return Object.keys(compact).length ? compact : { reference: "source evidence omitted" };
+  });
+  return { ...parsed, rationale: parsed.rationale.slice(0, 1_000), sources };
+}
+
 const resolveResultSchema = z.object({
   status: z.enum(["RESOLVED", "REVIEW_REQUIRED", "NOT_FOUND"]),
   resolutionClass: z.enum(["CONFIRMED", "PROBABLE", "ESTIMATED", "INSUFFICIENT_DATA"]),
@@ -142,10 +170,13 @@ export async function calculateRussiaTks(input: VehiclePowerTksInput): Promise<V
   const token = process.env.VEHICLE_POWER_TKS_TOKEN?.trim();
   if (!token) throw new Error("VEHICLE_POWER_TKS_TOKEN is not configured");
 
+  const request = input.vehicle.powerRecord
+    ? { ...input, vehicle: { ...input.vehicle, powerRecord: compactPowerRecordForTks(input.vehicle.powerRecord) } }
+    : input;
   const response = await fetch(`${apiBaseUrl()}/v1/tks/calculate`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(input),
+    body: JSON.stringify(request),
     cache: "no-store",
     signal: AbortSignal.timeout(12_000),
   });
