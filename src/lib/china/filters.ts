@@ -2,7 +2,7 @@ import type { ChinaCatalogFilters } from "./types";
 export type SearchParams = Record<string, string | string[] | undefined>;
 export type PageFilters = ChinaCatalogFilters & { page: number };
 export const SORTS = [
-  ["newest", "Сначала новые"],
+  ["newest", "Свежие по разным маркам"],
   ["price-asc", "Сначала дешевле"],
   ["price-desc", "Сначала дороже"],
   ["mileage-asc", "Сначала с меньшим пробегом"],

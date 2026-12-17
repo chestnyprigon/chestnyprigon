@@ -82,13 +82,17 @@ elif mode == 'list':
         pattern='%'+f['query']+'%'; values.extend([pattern,pattern,pattern])
     clause=(' WHERE '+' AND '.join(where)) if where else ''
     total=conn.execute('SELECT count(*) FROM publication_candidates_localized'+clause,values).fetchone()[0]
-    order={'newest':'(SELECT source_last_checked_at FROM prepared_cars pc WHERE pc.sku_id=publication_candidates_localized.sku_id) DESC,sku_id ASC','price-asc':'price_cny ASC,sku_id ASC',
+    order={'newest':'r.brand_position ASC,(SELECT source_last_checked_at FROM prepared_cars pc WHERE pc.sku_id=publication_candidates_localized.sku_id) DESC,sku_id ASC','price-asc':'price_cny ASC,sku_id ASC',
       'price-desc':'price_cny DESC,sku_id ASC','mileage-asc':'mileage_km ASC,sku_id ASC'}.get(f.get('sort'),'registration_year DESC,sku_id ASC')
-    items=rows('''SELECT sku_id,source_url,brand_en,brand_ru,series_id,series_ru,title_ru,trim_en,trim_match_status,
+    items=rows('''WITH filtered AS (SELECT sku_id FROM publication_candidates_localized'''+clause+'''), ranked AS (
+      SELECT f.sku_id,row_number() OVER (PARTITION BY c.brand_en ORDER BY pc.source_last_checked_at DESC,c.sku_id ASC) brand_position
+      FROM filtered f JOIN publication_candidates_localized c USING(sku_id)
+      LEFT JOIN prepared_cars pc USING(sku_id)
+    ) SELECT sku_id,source_url,brand_en,brand_ru,series_id,series_ru,title_ru,trim_en,trim_match_status,
       registration_year,mileage_km,price_cny,price_class,price_type_ru,has_finance_offer,fuel_ru,displacement_cc,
       power_kw,power_hp,transmission_ru,drive_ru,seats,body_ru,range_km,city_ru,car_id,main_photo_url,photos_count,
       inspection_report_status,inspection_display_label,inspection_source_provider,has_defect_imgs_evidence
-      FROM publication_candidates_localized'''+clause+' ORDER BY '+order+' LIMIT ? OFFSET ?',values+[f['pageSize'],(f['page']-1)*f['pageSize']])
+      FROM publication_candidates_localized JOIN ranked r USING(sku_id)'''+clause+' ORDER BY '+order+' LIMIT ? OFFSET ?',values+values+[f['pageSize'],(f['page']-1)*f['pageSize']])
     for car in items: car['has_finance_offer']=bool(car['has_finance_offer']); car['has_defect_imgs_evidence']=bool(car['has_defect_imgs_evidence'])
     if items:
         placeholders=','.join('?' for _ in items)
