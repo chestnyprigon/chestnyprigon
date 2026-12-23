@@ -58,6 +58,9 @@ function encarRequestId(sourceUrl: string | null, fallback: string) {
   return match?.[1] ?? fallback;
 }
 
+let stage = "initialization";
+let markFailed: (() => Promise<void>) | undefined;
+
 async function main() {
   const batchSize = integerArgument("batch-size", Number(process.env.ENCAR_MONITOR_BATCH_SIZE ?? DEFAULT_BATCH_SIZE), 1, 1_000);
   const concurrency = integerArgument("concurrency", Number(process.env.ENCAR_MONITOR_CONCURRENCY ?? DEFAULT_CONCURRENCY), 1, 2);
@@ -112,6 +115,14 @@ async function main() {
       .single();
     if (run.error) throw new Error(run.error.message);
     runId = run.data.id;
+    const currentRun = run.data.id;
+    markFailed = async () => {
+      const { error } = await client.from("import_runs").update({
+        status: "failed", finished_at: new Date().toISOString(),
+        error_summary: [{ error: "monitor_failed", stage }],
+      }).eq("id", currentRun).eq("status", "running");
+      if (error) throw error;
+    };
   }
 
   const found: string[] = [];
@@ -149,29 +160,41 @@ async function main() {
       await delay(delayMs);
     }
   }
+  stage = "fetch_details";
   await Promise.all(Array.from({ length: concurrency }, () => worker()));
 
   const checkedAt = new Date().toISOString();
-  let applied = { found_count: found.length, missing_count: missing.length, archived_count: 0 };
+  const applied = { found_count: 0, missing_count: 0, archived_count: 0 };
   if (!dryRun) {
-    const { data, error } = await client.rpc("apply_catalog_revalidation", {
-      p_found_source_listing_ids: found,
-      p_missing_source_listing_ids: missing,
-      p_checked_at: checkedAt,
-      p_archive_after: archiveAfter,
-    });
-    if (error) throw new Error(error.message);
-    applied = data?.[0] ?? applied;
+    const batch = 50;
+    console.log({ runId, stage: "details_complete", found: found.length, missing: missing.length, failed: failed.length });
+    for (let offset = 0; offset < Math.max(found.length, missing.length); offset += batch) {
+      stage = `apply_catalog_revalidation offset=${offset}`;
+      const { data, error } = await client.rpc("apply_catalog_revalidation", {
+        p_found_source_listing_ids: found.slice(offset, offset + batch),
+        p_missing_source_listing_ids: missing.slice(offset, offset + batch),
+        p_checked_at: checkedAt,
+        p_archive_after: archiveAfter,
+      });
+      if (error) throw new Error(error.message);
+      const counts = data?.[0];
+      if (!counts) throw new Error("Missing revalidation counts");
+      applied.found_count += counts.found_count;
+      applied.missing_count += counts.missing_count;
+      applied.archived_count += counts.archived_count;
+    }
 
-    if (found.length) {
+    for (let offset = 0; offset < found.length; offset += batch) {
+      stage = `raw_listings offset=${offset}`;
       const { error: rawError } = await client
         .from("encar_raw_listings")
         .update({ last_seen_at: checkedAt })
-        .in("source_listing_id", found);
+        .in("source_listing_id", found.slice(offset, offset + batch));
       if (rawError) throw new Error(rawError.message);
     }
 
     for (let offset = 0; offset < priceChanges.length; offset += 10) {
+      stage = `prices offset=${offset}`;
       await Promise.all(priceChanges.slice(offset, offset + 10).map(async (change) => {
         const calculation = calculateBelarusPrice({
           priceKrw: change.newPriceKrw,
@@ -193,6 +216,7 @@ async function main() {
     }
 
     if (priceChanges.length) {
+      stage = "catalog_price_changes";
       const { error: changeError } = await client.from("catalog_price_changes").insert(priceChanges.map((change) => ({
         vehicle_id: change.id,
         source_listing_id: change.sourceListingId,
@@ -205,6 +229,7 @@ async function main() {
   }
 
   if (runId) {
+    stage = "finish_run";
     const { error: finishError } = await client
       .from("import_runs")
       .update({
@@ -248,7 +273,8 @@ async function main() {
   });
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
+main().catch(async (error) => {
+  console.error(stage, error instanceof Error ? error.message : error);
+  await markFailed?.().catch(() => console.error("Unable to mark run failed"));
   process.exitCode = 1;
 });
