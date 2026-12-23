@@ -210,7 +210,7 @@ export const searchChina = unstable_cache(
     };
     return { ids, total, facets: facetPayload(facets) };
   },
-  ["china-search-v6"],
+  ["china-search-v7"],
   { revalidate: 60 },
 );
 export async function getSupabaseChinaFacets(brand?: string) {
