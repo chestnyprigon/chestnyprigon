@@ -323,15 +323,32 @@ async function getSupabaseChinaListingUncached(
       throw new Error("China catalogue detail data unavailable");
   if (!offers.has(skuId)) return null;
   const images = (imagesResult.data || []) as PublicImage[];
-  const options = (optionsResult.data || []) as PublicOption[];
-  return {
-    ...mapListing(row, offers.get(skuId)!),
-    photos: images.map((image) => ({
+  const imageUrls = new Set<string>();
+  const photos: ChinaCatalogDetail["photos"] = [];
+  const primaryUrl = row.primary_image_url;
+  if (primaryUrl) {
+    imageUrls.add(primaryUrl);
+    photos.push({
+      position: -1,
+      photo_url: primaryUrl,
+      is_main: true,
+      category_ru: null,
+    });
+  }
+  for (const image of images) {
+    if (!image.public_url || imageUrls.has(image.public_url)) continue;
+    imageUrls.add(image.public_url);
+    photos.push({
       position: image.position,
       photo_url: image.public_url,
       is_main: image.is_primary,
       category_ru: null,
-    })),
+    });
+  }
+  const options = (optionsResult.data || []) as PublicOption[];
+  return {
+    ...mapListing(row, offers.get(skuId)!),
+    photos,
     trim_options: options.map((item) => ({
       category_ru: item.category_ru,
       option_name: item.option_name_ru,

@@ -22,6 +22,40 @@ export function ChinaCatalogImage({
       [src, ...fallbackSrcs].filter((url): url is string => Boolean(url)),
     ),
   ];
+  const sourceKey = sources.join("\u0000");
+  if (!sources.length)
+    return (
+      <span
+        className={`${styles.fallback} ${className || ""}`}
+        role="img"
+        aria-label={`${alt} — изображение недоступно`}
+      >
+        <CarFront aria-hidden="true" />
+      </span>
+    );
+
+  return (
+    <ImageSequence
+      key={sourceKey}
+      sources={sources}
+      alt={alt}
+      className={className}
+      eager={eager}
+    />
+  );
+}
+
+function ImageSequence({
+  sources,
+  alt,
+  className,
+  eager,
+}: {
+  sources: string[];
+  alt: string;
+  className?: string;
+  eager: boolean;
+}) {
   const [attempt, setAttempt] = useState(0);
   const current = sources[attempt];
 

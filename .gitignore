@@ -15,6 +15,7 @@
 /.playwright-cli/
 /output/playwright/
 /output/
+/scratch/
 /supabase/.temp/
 /supabase/.branches/
 
