@@ -9,6 +9,7 @@ checkpoint. It changes only image URL/media columns.
 from __future__ import annotations
 
 import argparse
+import fcntl
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
@@ -28,6 +29,7 @@ SOURCE_SNAPSHOT = Path(
     "/Users/koredigital/.gemini/antigravity/brain/7e658a9a-eb03-4a60-8dc4-caa948be01aa/scratch/china_images_backup_20261227.json"
 )
 CHECKPOINT = ROOT / "scratch" / "china_image_gallery_repair_20261229.db"
+LOCK_PATH = ROOT / "scratch" / "china_image_gallery_repair_20261229.lock"
 SOURCE_HEADERS = {
     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
     "Accept": "application/json, text/plain, */*",
@@ -106,6 +108,14 @@ def main() -> None:
     parser.add_argument("--delay", type=float, default=0.25, help="delay before each source request")
     parser.add_argument("--workers", type=int, default=2, help="concurrent source requests")
     args = parser.parse_args()
+    LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
+    lock_handle = LOCK_PATH.open("a", encoding="utf-8")
+    try:
+        fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("A repair worker already holds the image-repair lock", flush=True)
+        return
+
     env = load_env()
     base = env.get("NEXT_PUBLIC_SUPABASE_URL")
     key = env.get("SUPABASE_SERVICE_ROLE_KEY")
